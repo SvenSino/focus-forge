@@ -29,6 +29,19 @@ TODOS_FILE = f'{DATA_DIR}/todos.json'
 TODOS_ARCHIVE_FILE = f'{DATA_DIR}/todos_archive.json'
 FLASHCARDS_FILE = f'{DATA_DIR}/flashcards.json'
 POMODORO_STATS_FILE = f'{DATA_DIR}/pomodoro_stats.json'
+SETTINGS_FILE = f'{DATA_DIR}/settings.json'
+
+# Default Settings
+SETTINGS_DEFAULTS = {
+    'window_geometry': '1000x700',
+    'last_tab': 'todo',
+    'pomodoro_minutes': {
+        'focus': 25,
+        'short_break': 5,
+        'long_break': 15
+    },
+    'auto_start': False
+}
 
 # Prioritäten
 PRIORITIES = ['Niedrig', 'Mittel', 'Hoch']

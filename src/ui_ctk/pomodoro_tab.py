@@ -49,13 +49,18 @@ class PomodoroTab(ctk.CTkFrame):
     def __init__(self, parent, on_timer_update=None):
         super().__init__(parent, fg_color=COLORS['bg'])
         self.storage = Storage()
+        self.settings = self.storage.load_settings()
+        pomodoro_minutes = self.settings.get('pomodoro_minutes', {})
+        self.focus_minutes = pomodoro_minutes.get('focus', POMODORO_SETTINGS['focus_time'] // 60)
+        self.short_minutes = pomodoro_minutes.get('short_break', POMODORO_SETTINGS['short_break'] // 60)
+        self.long_minutes = pomodoro_minutes.get('long_break', POMODORO_SETTINGS['long_break'] // 60)
         self.timer_running = False
         self.is_break = False
-        self.time_remaining = POMODORO_SETTINGS['focus_time']
+        self.time_remaining = int(self.focus_minutes) * 60
         self.pomodoro_count = 0
         self.cycle_position = 0  # 0-3 für die 4 Pomodoros im Zyklus
         self.timer_job = None
-        self.auto_start = False
+        self.auto_start = bool(self.settings.get('auto_start', False))
         self.on_timer_update = on_timer_update
         self.is_long_break = False
         self.stats_popup = None
@@ -222,6 +227,8 @@ class PomodoroTab(ctk.CTkFrame):
             progress_color=COLORS['primary']
         )
         self.auto_switch.pack()
+        if self.auto_start:
+            self.auto_switch.select()
 
         # Einstellungen
         settings_frame = ctk.CTkFrame(self.main_frame, fg_color="#2d2d2d", corner_radius=10)
@@ -242,24 +249,30 @@ class PomodoroTab(ctk.CTkFrame):
         focus_frame.pack(side='left', padx=15)
         ctk.CTkLabel(focus_frame, text="Fokus", font=("Helvetica", 12), text_color=COLORS['secondary']).pack()
         self.focus_entry = ctk.CTkEntry(focus_frame, width=50, height=30, justify='center')
-        self.focus_entry.insert(0, str(POMODORO_SETTINGS['focus_time'] // 60))
+        self.focus_entry.insert(0, str(self.focus_minutes))
         self.focus_entry.pack(pady=5)
+        self.focus_entry.bind("<Return>", self.save_pomodoro_settings)
+        self.focus_entry.bind("<FocusOut>", self.save_pomodoro_settings)
 
         # Short Break
         short_frame = ctk.CTkFrame(settings_inner, fg_color="transparent")
         short_frame.pack(side='left', padx=15)
         ctk.CTkLabel(short_frame, text="Kurze Pause", font=("Helvetica", 12), text_color=COLORS['secondary']).pack()
         self.short_entry = ctk.CTkEntry(short_frame, width=50, height=30, justify='center')
-        self.short_entry.insert(0, str(POMODORO_SETTINGS['short_break'] // 60))
+        self.short_entry.insert(0, str(self.short_minutes))
         self.short_entry.pack(pady=5)
+        self.short_entry.bind("<Return>", self.save_pomodoro_settings)
+        self.short_entry.bind("<FocusOut>", self.save_pomodoro_settings)
 
         # Long Break
         long_frame = ctk.CTkFrame(settings_inner, fg_color="transparent")
         long_frame.pack(side='left', padx=15)
         ctk.CTkLabel(long_frame, text="Lange Pause", font=("Helvetica", 12), text_color=COLORS['secondary']).pack()
         self.long_entry = ctk.CTkEntry(long_frame, width=50, height=30, justify='center')
-        self.long_entry.insert(0, str(POMODORO_SETTINGS['long_break'] // 60))
+        self.long_entry.insert(0, str(self.long_minutes))
         self.long_entry.pack(pady=5)
+        self.long_entry.bind("<Return>", self.save_pomodoro_settings)
+        self.long_entry.bind("<FocusOut>", self.save_pomodoro_settings)
 
     def show_stats_popup(self):
         """Öffnet das Statistik-Popup"""
@@ -430,6 +443,37 @@ class PomodoroTab(ctk.CTkFrame):
     def toggle_auto_start(self):
         """Schaltet Auto-Start um"""
         self.auto_start = self.auto_switch.get() == 1
+        self.settings['auto_start'] = self.auto_start
+        self.storage.save_settings(self.settings)
+
+    def _parse_minutes(self, entry, fallback):
+        try:
+            value = int(entry.get())
+            return max(1, value)
+        except (TypeError, ValueError):
+            return fallback
+
+    def _get_current_duration_seconds(self):
+        if self.is_break:
+            return (self.long_minutes if self.is_long_break else self.short_minutes) * 60
+        return self.focus_minutes * 60
+
+    def save_pomodoro_settings(self, event=None):
+        """Speichert Pomodoro-Einstellungen"""
+        self.focus_minutes = self._parse_minutes(self.focus_entry, self.focus_minutes)
+        self.short_minutes = self._parse_minutes(self.short_entry, self.short_minutes)
+        self.long_minutes = self._parse_minutes(self.long_entry, self.long_minutes)
+
+        self.settings['pomodoro_minutes'] = {
+            'focus': self.focus_minutes,
+            'short_break': self.short_minutes,
+            'long_break': self.long_minutes
+        }
+        self.storage.save_settings(self.settings)
+
+        if not self.timer_running:
+            self.time_remaining = self._get_current_duration_seconds()
+            self.timer_label.configure(text=self.format_time(self.time_remaining))
 
     def update_progress_circles(self):
         """Aktualisiert die Fortschritts-Kreise und den Zähler"""
@@ -497,7 +541,8 @@ class PomodoroTab(ctk.CTkFrame):
         self.is_break = False
         self.is_long_break = False
         self.cycle_position = 0
-        self.time_remaining = int(self.focus_entry.get()) * 60
+        self.save_pomodoro_settings()
+        self.time_remaining = self.focus_minutes * 60
         self.timer_label.configure(text=self.format_time(self.time_remaining))
         self.status_label.configure(text="Fokusphase", text_color=COLORS['primary'])
         self.start_pause_btn.configure(text="Start", fg_color=COLORS['success'])
@@ -538,18 +583,21 @@ class PomodoroTab(ctk.CTkFrame):
             # Bestimme Pausentyp
             if self.cycle_position >= 4:
                 # Zyklus komplett - lange Pause
-                self.time_remaining = int(self.long_entry.get()) * 60
+                self.save_pomodoro_settings()
+                self.time_remaining = self.long_minutes * 60
                 self.status_label.configure(text="Lange Pause", text_color=COLORS['success'])
                 self.is_long_break = True
                 self.cycle_position = 0  # Reset für nächsten Zyklus
             else:
-                self.time_remaining = int(self.short_entry.get()) * 60
+                self.save_pomodoro_settings()
+                self.time_remaining = self.short_minutes * 60
                 self.status_label.configure(text="Kurze Pause", text_color=COLORS['warning'])
                 self.is_long_break = False
             self.is_break = True
         else:
             # Pause beendet
-            self.time_remaining = int(self.focus_entry.get()) * 60
+            self.save_pomodoro_settings()
+            self.time_remaining = self.focus_minutes * 60
             self.status_label.configure(text="Fokusphase", text_color=COLORS['primary'])
             self.is_break = False
             self.is_long_break = False

@@ -100,6 +100,20 @@ class TodoTab(ctk.CTkFrame):
         )
         self.archive_btn.pack(side='left')
 
+        # Suchfeld
+        search_frame = ctk.CTkFrame(self, fg_color=COLORS['bg'])
+        search_frame.pack(fill='x', padx=20, pady=(5, 10))
+
+        self.search_var = ctk.StringVar(value="")
+        self.search_entry = ctk.CTkEntry(
+            search_frame,
+            textvariable=self.search_var,
+            placeholder_text="Suche nach Titel, Priorität oder Datum...",
+            height=32
+        )
+        self.search_entry.pack(fill='x')
+        self.search_entry.bind("<KeyRelease>", lambda e: self.load_todos())
+
         # ScrollableFrame für ToDos
         self.todos_frame = ctk.CTkScrollableFrame(
             self,
@@ -146,8 +160,17 @@ class TodoTab(ctk.CTkFrame):
         for widget in self.todos_frame.winfo_children():
             widget.destroy()
 
+        query = self.search_var.get().strip().lower() if hasattr(self, 'search_var') else ""
+
         if self.show_archive:
             todos = self.storage.load_archived_todos()
+            if query:
+                todos = [
+                    t for t in todos
+                    if query in t.get('title', '').lower()
+                    or query in t.get('priority', '').lower()
+                    or query in t.get('date', '')
+                ]
             # Sortiere nach Archivierungsdatum (neueste zuerst)
             todos.sort(key=lambda x: x.get('archived_at', ''), reverse=True)
             for todo in todos:
@@ -163,6 +186,13 @@ class TodoTab(ctk.CTkFrame):
                 empty_label.pack(pady=40)
         else:
             todos = self.storage.load_todos()
+            if query:
+                todos = [
+                    t for t in todos
+                    if query in t.get('title', '').lower()
+                    or query in t.get('priority', '').lower()
+                    or query in t.get('date', '')
+                ]
             priority_order = {'Hoch': 0, 'Mittel': 1, 'Niedrig': 2}
 
             # Trenne in starred und normale Todos

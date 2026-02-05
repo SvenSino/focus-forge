@@ -6,7 +6,15 @@ import json
 import os
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
-from src.constants import TODOS_FILE, TODOS_ARCHIVE_FILE, FLASHCARDS_FILE, POMODORO_STATS_FILE, DATA_DIR
+from src.constants import (
+    TODOS_FILE,
+    TODOS_ARCHIVE_FILE,
+    FLASHCARDS_FILE,
+    POMODORO_STATS_FILE,
+    SETTINGS_FILE,
+    SETTINGS_DEFAULTS,
+    DATA_DIR
+)
 
 
 class Storage:
@@ -27,6 +35,8 @@ class Storage:
             self._save_json(FLASHCARDS_FILE, [])
         if not os.path.exists(POMODORO_STATS_FILE):
             self._save_json(POMODORO_STATS_FILE, [])
+        if not os.path.exists(SETTINGS_FILE):
+            self._save_json(SETTINGS_FILE, SETTINGS_DEFAULTS)
 
     def _save_json(self, filepath: str, data: Any):
         """Speichert Daten als JSON"""
@@ -40,6 +50,27 @@ class Storage:
                 return json.load(f)
         except (FileNotFoundError, json.JSONDecodeError):
             return []
+
+    def _merge_settings(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Mergt geladene Settings mit Defaults"""
+        merged = SETTINGS_DEFAULTS.copy()
+        merged.update(data or {})
+        pomodoro_defaults = SETTINGS_DEFAULTS.get('pomodoro_minutes', {})
+        pomodoro_data = (data or {}).get('pomodoro_minutes', {})
+        merged['pomodoro_minutes'] = {**pomodoro_defaults, **pomodoro_data}
+        return merged
+
+    # Settings-Methoden
+    def load_settings(self) -> Dict[str, Any]:
+        """Lädt App-Settings"""
+        data = self._load_json(SETTINGS_FILE)
+        if isinstance(data, dict):
+            return self._merge_settings(data)
+        return SETTINGS_DEFAULTS.copy()
+
+    def save_settings(self, settings: Dict[str, Any]):
+        """Speichert App-Settings"""
+        self._save_json(SETTINGS_FILE, self._merge_settings(settings))
 
     # ToDo-Methoden
     def load_todos(self) -> List[Dict[str, Any]]:

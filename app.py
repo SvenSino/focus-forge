@@ -7,6 +7,7 @@ from src.ui_ctk.todo_tab import TodoTab
 from src.ui_ctk.pomodoro_tab import PomodoroTab
 from src.ui_ctk.flashcard_tab import FlashcardTab
 from src.constants import COLORS
+from src.storage import Storage
 
 
 class FocusForge(ctk.CTk):
@@ -15,9 +16,12 @@ class FocusForge(ctk.CTk):
     def __init__(self):
         super().__init__()
 
+        self.storage = Storage()
+        self.settings = self.storage.load_settings()
+
         # Fenster-Konfiguration
         self.title("FocusForge")
-        self.geometry("1000x700")
+        self.geometry(self.settings.get('window_geometry', "1000x700"))
 
         # Dark Mode
         ctk.set_appearance_mode("dark")
@@ -98,8 +102,16 @@ class FocusForge(ctk.CTk):
         self.flashcard_tab = None
         self.current_tab = None
 
-        # Zeige ToDo als Standard
-        self.show_todo()
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+
+        # Letztes Tab laden
+        last_tab = self.settings.get('last_tab', 'todo')
+        if last_tab == 'pomodoro':
+            self.show_pomodoro()
+        elif last_tab == 'flashcards':
+            self.show_flashcards()
+        else:
+            self.show_todo()
 
     def hide_all_tabs(self):
         """Versteckt alle Tabs"""
@@ -129,6 +141,7 @@ class FocusForge(ctk.CTk):
         self.content_frame.grid_columnconfigure(0, weight=1)
         self.current_tab = self.todo_tab
         self.update_button_colors(self.todo_btn)
+        self.set_last_tab('todo')
 
     def show_pomodoro(self):
         """Zeigt Pomodoro-Tab"""
@@ -143,6 +156,7 @@ class FocusForge(ctk.CTk):
         self.content_frame.grid_columnconfigure(0, weight=1)
         self.current_tab = self.pomodoro_tab
         self.update_button_colors(self.pomodoro_btn)
+        self.set_last_tab('pomodoro')
 
     def handle_timer_update(self, event, time_str, status, color, cycle_position, is_long_break=False):
         """Verarbeitet Timer-Updates vom PomodoroTab"""
@@ -168,6 +182,13 @@ class FocusForge(ctk.CTk):
         self.content_frame.grid_columnconfigure(0, weight=1)
         self.current_tab = self.flashcard_tab
         self.update_button_colors(self.flashcard_btn)
+        self.set_last_tab('flashcards')
+
+    def set_last_tab(self, tab_key: str):
+        """Speichert zuletzt geöffnetes Tab"""
+        if self.settings.get('last_tab') != tab_key:
+            self.settings['last_tab'] = tab_key
+            self.storage.save_settings(self.settings)
 
     def create_floating_timer(self):
         """Erstellt das schwebende Timer-Widget"""
@@ -319,6 +340,12 @@ class FocusForge(ctk.CTk):
                         circle.configure(text_color=status_color)
                     else:
                         circle.configure(text_color=COLORS['secondary'])
+
+    def on_close(self):
+        """Speichert Fensterzustand und schließt die App"""
+        self.settings['window_geometry'] = self.geometry()
+        self.storage.save_settings(self.settings)
+        self.destroy()
 
 
 if __name__ == "__main__":
