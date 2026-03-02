@@ -1,0 +1,250 @@
+
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{longtable}
+
+\geometry{margin=2.5cm}
+
+\title{FocusForge -- Ausführliche Projektdokumentation}
+\author{}
+\date{\today}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!5},
+  xleftmargin=0.5em,
+  xrightmargin=0.5em
+}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Einführung und Motivation}
+\subsection{Sinn und Ziel des Projekts}
+FocusForge ist eine Lern- und Produktivitätsanwendung, deren Kernziel es ist, den Studienalltag zu strukturieren und den Lernprozess aktiv zu unterstützen. In der Praxis bestehen Lernphasen häufig aus einer Kombination aus Aufgabenplanung (Was muss heute erledigt werden?), fokussiertem Arbeiten (Wie lange arbeite ich konzentriert?) und langfristigem Wissensaufbau (Was muss ich wiederholen, damit ich es behalte?). Viele Werkzeuge decken nur einen dieser Bereiche ab. FocusForge verbindet diese drei Perspektiven in einer einzigen, leichtgewichtigen Desktop-Anwendung.
+
+Die ToDo-Funktion sorgt für klare Priorisierung und Tagesstruktur. Der Pomodoro-Timer unterstützt fokussierte Lernphasen durch feste Arbeitsintervalle und Pausen. Die Flashcards implementieren Spaced Repetition, wodurch Lerninhalte gezielt wiederholt werden, bevor sie vergessen werden. Das Ergebnis ist eine Anwendung, die sowohl kurzfristige Produktivität als auch langfristiges Lernen fördert.
+
+\subsection{Lernunterstützung im Detail}
+Aus Sicht des Lernens sind drei Aspekte entscheidend:
+\textbf{Planung und Übersicht:} Aufgaben werden priorisiert und terminiert. Dadurch wird der Lernaufwand sichtbar und planbar.
+  \textbf{Fokussierung:} Die Pomodoro-Intervalle fördern konzentriertes Arbeiten und verhindern Überlastung.
+  \textbf{Langzeitgedächtnis:} Flashcards mit SM-2 sorgen für Wiederholungen in optimalen Intervallen.
+
+Diese Kombination reduziert die kognitive Last: Der Nutzer muss weniger im Kopf behalten, was wann zu tun ist, sondern kann sich auf die Inhalte konzentrieren. Zusätzlich schafft die klare Trennung der Bereiche eine mentale Ordnung: Aufgaben werden in die ToDo-Liste übertragen, Arbeitsphasen laufen im Pomodoro-Modul und Wissensinhalte sind in den Flashcards gebündelt.
+
+\section{Verwendete Technologien}
+\subsection{Programmiersprache und Framework}
+Die Anwendung wurde in \textbf{Python} entwickelt. Python bietet eine große Standardbibliothek und erlaubt schnelle Iteration bei UI- und Datenlogik. Für die Benutzeroberfläche kommt \textbf{CustomTkinter} zum Einsatz, das auf dem klassischen Tkinter aufbaut, jedoch eine modernere Optik und konsistente Widgets liefert. Das erleichtert den Einsatz in Desktop-Umgebungen, ohne auf Web-Technologien ausweichen zu müssen.
+
+\subsection{Datenspeicherung}
+Anstelle einer Datenbank wird ein JSON-basiertes Persistenzsystem verwendet. Die Gründe dafür:
+Keine externe Abhängigkeit (kein Datenbankserver notwendig)
+  Einfaches Backup und manuelles Bearbeiten möglich
+  Für lokale Desktop-Anwendungen mit begrenztem Datenvolumen ausreichend
+
+\subsection{Algorithmus für Flashcards}
+Für die Lernkarten wird der SM-2 Algorithmus (SuperMemo 2) eingesetzt. Dieser Algorithmus passt Wiederholungsintervalle an die Qualität der Antworten an und ist Grundlage vieler Spaced-Repetition-Systeme. In FocusForge wurde der Algorithmus leicht erweitert, um sehr kurze Wiederholungen (Minuten) bei Fehlern zu ermöglichen.
+
+\section{Architektur und Struktur}
+\subsection{Projektstruktur}
+\texttt{app.py}: Einstiegspunkt der Anwendung und Navigation
+  \texttt{src/ui\_ctk/}: UI-Module für ToDo, Pomodoro, Flashcards
+  \texttt{src/storage.py}: Speichern/Laden der JSON-Daten
+  \texttt{src/spaced\_repetition.py}: Lernalgorithmus
+  \texttt{data/}: Persistente JSON-Dateien
+
+\subsection{Zustandsverwaltung}
+Der Zustand wird lokal in JSON-Dateien gespeichert. Nach jeder Änderung werden die jeweiligen Daten neu geladen und die UI aktualisiert. Dies sorgt für konsistentes Verhalten ohne komplexes globales State-Management. Einstellungen (Fenstergröße, letztes Tab, Pomodoro-Zeiten) werden in einer eigenen Datei gespeichert, um die Benutzererfahrung über Neustarts hinweg stabil zu halten.
+
+\section{Datenmodelle und Dateiformate}
+\subsection{Übersicht der JSON-Dateien}
+\begin{longtable}{p{5cm}p{9cm}}
+\textbf{Datei} & \textbf{Zweck} \\
+\hline
+\texttt{data/todos.json} & Aktive Aufgabenliste \\
+\texttt{data/todos\_archive.json} & Archivierte Aufgaben \\
+\texttt{data/flashcards.json} & Lernkarten inkl. Wiederholungsstatus \\
+\texttt{data/pomodoro\_stats.json} & Abgeschlossene Pomodoros \\
+\texttt{data/settings.json} & Persistente Einstellungen \\
+\end{longtable}
+
+\subsection{Beispiel: ToDo-Eintrag}
+\begin{lstlisting}[language=]
+{
+  "id": 12,
+  "title": "Kapitel 4 lesen",
+  "priority": "Mittel",
+  "date": "2026-02-10",
+  "completed": false,
+  "created_at": "2026-02-10T08:30:00"
+}
+\end{lstlisting}
+
+\subsection{Beispiel: Flashcard}
+\begin{lstlisting}[language=]
+{
+  "id": 5,
+  "question": "Was ist die Hauptstadt von Österreich?",
+  "answer": "Wien",
+  "easiness": 2.5,
+  "interval": 6,
+  "repetitions": 2,
+  "next_review": "2026-02-16T12:00:00",
+  "created_at": "2026-02-10T09:30:00"
+}
+\end{lstlisting}
+
+\section{ToDo-Modul (Detailanalyse)}
+\subsection{Datenmodell}
+Ein ToDo wird in \texttt{data/todos.json} als Dictionary gespeichert. Wichtige Felder sind \texttt{id}, \texttt{title}, \texttt{priority}, \texttt{date} und \texttt{completed}. Bei Archivierung wird ein \texttt{archived\_at}-Zeitstempel ergänzt.
+
+\subsection{Erstellen von Aufgaben}
+Die Methode \texttt{Storage.add\_todo(...)} erzeugt ein neues ToDo-Objekt, fügt es der Liste hinzu und speichert die aktualisierte Liste:
+\begin{lstlisting}[language=Python]
+# src/storage.py (Auszug)
+ def add_todo(self, title, priority, date):
+     todos = self.load_todos()
+     todo = {
+         'id': len(todos) + 1,
+         'title': title,
+         'priority': priority,
+         'date': date,
+         'completed': False,
+         'created_at': datetime.now().isoformat()
+     }
+     todos.append(todo)
+     self.save_todos(todos)
+     return todo
+\end{lstlisting}
+
+\subsection{Archivierung und Wiederherstellung}
+Erledigte Aufgaben können archiviert werden. Dies geschieht über \texttt{Storage.archive\_todo(...)}, das den Eintrag in \texttt{todos\_archive.json} verschiebt. Die UI nutzt in \texttt{TodoTab.archive\_completed\_todo(...)} den Storage-Aufruf und aktualisiert danach die Liste. Analog dazu erlaubt \texttt{restore\_todo(...)} das Zurückholen in die aktive Liste.
+
+\subsection{Sortierung und Darstellung}
+Die ToDo-Liste wird vor der Anzeige sortiert. Priorisierte Aufgaben (Stern-Markierung) werden in einem eigenen Abschnitt dargestellt und erhalten visuelles Gewicht. Normale Aufgaben folgen in chronologischer Reihenfolge. Diese Trennung unterstützt Nutzer dabei, die wichtigsten Aufgaben zuerst wahrzunehmen.
+
+\section{Pomodoro-Modul (Detailanalyse)}
+\subsection{Timer-Logik}
+Der Timer wird in \texttt{PomodoroTab.tick()} aktualisiert und je Sekunde heruntergezählt. Sobald \texttt{time\_remaining == 0} ist, wird \texttt{timer\_complete()} aufgerufen.
+
+\subsection{Phasenwechsel}
+\texttt{timer\_complete()} entscheidet anhand von \texttt{self.is\_break} und \texttt{self.cycle\_position}, ob eine kurze oder lange Pause ansteht. Nach vier Fokusphasen wird automatisch eine lange Pause gesetzt. Dadurch bildet die App einen vollständigen Pomodoro-Zyklus ab.
+
+\subsection{Statistik}
+Abgeschlossene Pomodoros werden in \texttt{data/pomodoro\_stats.json} gespeichert. Die Methode \texttt{Storage.add\_pomodoro\_stat()} legt den aktuellen Zeitpunkt ab. Daraus werden Tages- und Zeitraumstatistiken berechnet. Die Statistikfunktion vermittelt Nutzern ein Gefühl für ihre geleistete Fokuszeit.
+
+\section{Flashcard-Modul (Detailanalyse)}
+\subsection{Lernmodus}
+Die Methode \texttt{show\_study()} lädt die fälligen Karten und ruft \texttt{display\_card()} auf. Bei jeder Bewertung wird \texttt{rate\_card(...)} aufgerufen, die wiederum den Algorithmus anwendet und die Karte speichert.
+
+\subsection{Bewertung und Anzeige}
+Im Lernmodus werden die Buttons dynamisch beschriftet, sodass die nächste Wiederholung sichtbar wird:
+\begin{lstlisting}[language=Python]
+# src/ui_ctk/flashcard_tab.py (Auszug)
+for rating, color, quality in ratings:
+    label = f"{rating} ({self._format_interval_label(quality)})"
+    btn = ctk.CTkButton(
+        rating_frame,
+        text=label,
+        command=lambda r=rating: self.rate_card(RATINGS[r]),
+        fg_color=color
+    )
+    btn.pack(side='left', padx=5)
+\end{lstlisting}
+
+\subsection{Spaced-Repetition-Algorithmus}
+Die Berechnung der Intervalle erfolgt in \texttt{SpacedRepetition.calculate\_next\_review(...)}. Kurz gesagt: Again/Hard erzeugen kurzfristige Wiederholungen (Minuten), Good und Easy längerfristige Wiederholungen (Tage). Easy führt zu aggressiveren Intervallen als Good.
+
+\begin{lstlisting}[language=Python]
+# src/spaced_repetition.py (Auszug)
+if quality < 3:  # Again/Hard
+    repetitions = 0
+    interval = 0
+else:
+    if quality == 4:  # Easy
+        if repetitions == 0:
+            interval = 2
+        elif repetitions == 1:
+            interval = 8
+        else:
+            interval = round(interval * easiness * 1.3)
+    else:  # Good
+        if repetitions == 0:
+            interval = 1
+        elif repetitions == 1:
+            interval = 6
+        else:
+            interval = round(interval * easiness)
+    repetitions += 1
+\end{lstlisting}
+
+\subsection{Verwaltung und Suche}
+Im Verwaltungsmodus können Karten bearbeitet, gelöscht und sortiert werden. Die UI nutzt eine Suchfunktion, die Frage und Antwort filtert. Zusätzlich kann nach Intervall sortiert werden.
+
+\section{Vertiefung: Spaced-Repetition-Algorithmus}
+\subsection{Grundlegende Zustandsvariablen}
+Jede Karte besitzt drei zentrale Zustandswerte:
+\texttt{easiness}: beschreibt, wie leicht die Karte bisher beantwortet wurde (Startwert 2.5)
+  \texttt{interval}: Anzahl der Tage bis zur nächsten Wiederholung
+  \texttt{repetitions}: Anzahl erfolgreicher Wiederholungen
+
+Zusätzlich wird \texttt{next\_review} gespeichert, das den konkreten Zeitpunkt der nächsten Wiederholung definiert.
+
+\subsection{Bewertung und Konsequenzen}
+Die vier UI-Bewertungen (Again/Hard/Good/Easy) werden in numerische Qualitäten übersetzt. In FocusForge wurden die Auswirkungen wie folgt angepasst:
+\textbf{Again}: sehr kurze Wiederholung (5 Minuten), \texttt{repetitions} wird zurückgesetzt
+  \textbf{Hard}: kurze Wiederholung (10 Minuten), \texttt{repetitions} wird zurückgesetzt
+  \textbf{Good}: Standard-SM-2-Intervall (1 Tag, dann 6 Tage, danach \texttt{interval * easiness})
+  \textbf{Easy}: aggressiveres Wachstum (2 Tage, dann 8 Tage, danach \texttt{interval * easiness * 1.3})
+
+Die Logik befindet sich in \texttt{SpacedRepetition.calculate\_next\_review(...)} und wirkt sich direkt auf die Anzeige der Bewertungsbuttons aus.
+
+\subsection{Konkrete Verknüpfung mit der UI}
+Die UI zeigt in den Bewertungsbuttons den erwarteten Abstand bis zur nächsten Wiederholung an. Dies geschieht über \texttt{FlashcardTab.\_format\_interval\_label(...)}. Dadurch sieht der Nutzer bereits vor dem Klick, wie sich seine Wahl auswirkt.
+
+Beim Klick auf einen Bewertungsbutton wird \texttt{rate\_card(...)} aufgerufen. Dort wird:
+Der Ablauf ist dabei klar sequenziell: Zuerst wird der Algorithmus ausgeführt, anschließend wird die Karte mit den neuen Werten gespeichert und danach wird die nächste fällige Karte geladen.
+
+\section{Vertiefung: UI-Aufbau und Logik-Kopplung}
+\subsection{Allgemeines UI-Konzept}
+Die Oberfläche folgt einer klaren Struktur: links die Navigation, rechts der Content. Jeder Tab ist ein eigenständiger UI-Container. Die Logik (z.\,B. Daten laden, sortieren, filtern) ist in den jeweiligen Tabs gekapselt, die Speicherung erfolgt zentral in \texttt{Storage}.
+
+\subsection{ToDo-UI und Datenfluss}
+Beim Anlegen einer Aufgabe wird \texttt{TodoTab.add\_todo()} aufgerufen. Diese Methode ruft \texttt{Storage.add\_todo(...)} auf und lädt anschließend die Liste neu. Dadurch bleibt die Darstellung konsistent.
+
+Die UI zeigt priorisierte Aufgaben in einem eigenen Abschnitt. Normale Aufgaben folgen darunter. Das Suchen erfolgt clientseitig durch Filtern der geladenen Liste.
+
+\subsection{Pomodoro-UI und Timerfluss}
+Die UI zeigt Status, Timer, Zyklusindikator und Buttons. Der Timer wird durch \texttt{tick()} aktualisiert. Statusänderungen werden sofort in der UI reflektiert und zusätzlich an den Floating-Timer gesendet.
+
+\subsection{Flashcard-UI und Lernfluss}
+Die Übersicht zeigt zentrale Statistikwerte (fällig, neu, gelernt etc.). Der Lernmodus zeigt eine einzelne Karte und fordert eine Bewertung an. Die Wahl des Nutzers wird direkt in der Datenstruktur gespeichert und beeinflusst die nächste Wiederholung.
+
+\section{Ergebnisse und Ausblick}
+FocusForge zeigt, wie eine kompakte Desktop-App Lern- und Produktivitätsaspekte verbinden kann. Die Anwendung bietet klare Strukturen, eine moderne Oberfläche und eine logische Trennung der Module.
+
+Mögliche Erweiterungen umfassen:
+Export/Import von Daten
+  Erweiterte Statistik-Ansichten
+  Synchronisation zwischen Geräten
+  Anpassbare Intervalle im Lernalgorithmus
+
+\appendix
+\section{Quellcode}
+Der Quellcode ist in den Dateien \texttt{app.py} sowie im Ordner \texttt{src/} organisiert. Eine vollständige Auflistung ist im Projektverzeichnis enthalten.
+
+\end{document}

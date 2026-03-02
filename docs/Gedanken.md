@@ -1,0 +1,6 @@
+- SM2 Algo
+- Datenmodelle
+- Liest und Schreibt in Json Dateien -> Datenbank würde Projektrahmen sprengen
+- QUelle -> supermemo wikipedia
+- quelle ctkinter doku
+- python doku

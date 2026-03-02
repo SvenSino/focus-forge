@@ -11,9 +11,16 @@ from src.storage import Storage
 
 
 class FocusForge(ctk.CTk):
-    """Hauptanwendung"""
+    """Hauptfenster von FocusForge.
+
+    Verwaltet das dreispaltige Layout (Sidebar / Trennlinie / Content-Bereich),
+    das Lazy-Loading der drei Tabs und den floating Timer-Widget in der Sidebar.
+    Fenstergröße und zuletzt geöffneter Tab werden beim Schließen gespeichert.
+    """
 
     def __init__(self):
+        """Initialisiert das Hauptfenster, lädt gespeicherte Einstellungen
+        und öffnet den zuletzt aktiven Tab."""
         super().__init__()
 
         self.storage = Storage()
@@ -23,20 +30,26 @@ class FocusForge(ctk.CTk):
         self.title("FocusForge")
         self.geometry(self.settings.get('window_geometry', "1000x700"))
 
-        # Dark Mode
+        # Globales Appearance/Theme
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
 
         # Layout
-        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(2, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # Floating Timer Widget (unten rechts)
+        # Floating Timer Widget (wird bei Bedarf erstellt)
         self.floating_timer = None
         self.floating_timer_visible = False
 
-        # Sidebar
-        self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0, fg_color=COLORS['bg'])
+        # Sidebar (Navigation)
+        self.sidebar = ctk.CTkFrame(
+            self,
+            width=200,
+            corner_radius=0,
+            fg_color=COLORS['bg'],
+            border_width=0
+        )
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_rowconfigure(4, weight=1)
 
@@ -92,11 +105,15 @@ class FocusForge(ctk.CTk):
         )
         info.grid(row=5, column=0, padx=20, pady=20)
 
-        # Content Frame
-        self.content_frame = ctk.CTkFrame(self, corner_radius=0, fg_color=COLORS['bg'])
-        self.content_frame.grid(row=0, column=1, sticky="nsew", padx=0, pady=0)
+        # Trennlinie zwischen Sidebar und Content
+        self.sidebar_separator = ctk.CTkFrame(self, width=1, fg_color=COLORS['border'])
+        self.sidebar_separator.grid(row=0, column=1, sticky="ns", pady=18)
 
-        # Tabs
+        # Content-Bereich (rechter Hauptbereich)
+        self.content_frame = ctk.CTkFrame(self, corner_radius=0, fg_color=COLORS['bg'])
+        self.content_frame.grid(row=0, column=2, sticky="nsew", padx=0, pady=0)
+
+        # Tabs/Ansichten
         self.todo_tab = None
         self.pomodoro_tab = None
         self.flashcard_tab = None
@@ -104,7 +121,7 @@ class FocusForge(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        # Letztes Tab laden
+        # Letztes Tab laden (Persistenz)
         last_tab = self.settings.get('last_tab', 'todo')
         if last_tab == 'pomodoro':
             self.show_pomodoro()
@@ -196,53 +213,56 @@ class FocusForge(ctk.CTk):
             return
 
         self.floating_timer = ctk.CTkFrame(
-            self,
-            width=340,
-            height=45,
-            corner_radius=22,
-            fg_color="#2d2d2d",
+            self.sidebar,
+            width=180,
+            height=72,
+            corner_radius=16,
+            fg_color=COLORS['surface_alt'],
             border_width=1,
             border_color=COLORS['primary']
         )
 
-        # Innerer Container für horizontales Layout
+        # Innerer Container mit 2 Zeilen
         self.floating_inner_frame = ctk.CTkFrame(self.floating_timer, fg_color="transparent")
-        self.floating_inner_frame.pack(fill='both', expand=True, padx=12, pady=8)
+        self.floating_inner_frame.pack(fill='both', expand=True, padx=10, pady=8)
+        self.floating_inner_frame.grid_columnconfigure(1, weight=1)
 
-        # Timer-Icon
+        # Zeile 1: Icon + Zeit + Status
         self.floating_icon_label = ctk.CTkLabel(
             self.floating_inner_frame,
             text="⏱",
-            font=("Helvetica", 16),
+            font=("Helvetica", 14),
             text_color=COLORS['primary']
         )
-        self.floating_icon_label.pack(side='left', padx=(0, 6))
+        self.floating_icon_label.grid(row=0, column=0, sticky="w")
 
-        # Timer-Zeit Anzeige
         self.floating_time_label = ctk.CTkLabel(
             self.floating_inner_frame,
             text="25:00",
             font=("Helvetica", 16, "bold"),
             text_color=COLORS['fg']
         )
-        self.floating_time_label.pack(side='left', padx=(0, 8))
+        self.floating_time_label.grid(row=0, column=1, sticky="w", padx=(6, 0))
 
-        # Trennlinie
-        separator = ctk.CTkFrame(self.floating_inner_frame, width=1, height=18, fg_color=COLORS['secondary'])
-        separator.pack(side='left', padx=(0, 8))
+        self.floating_status_label = ctk.CTkLabel(
+            self.floating_inner_frame,
+            text="Fokus",
+            font=("Helvetica", 11),
+            text_color=COLORS['primary']
+        )
+        self.floating_status_label.grid(row=0, column=2, sticky="e")
 
-        # Zähler-Label (0/4)
+        # Zeile 2: Fortschritt + Skip
         self.floating_cycle_label = ctk.CTkLabel(
             self.floating_inner_frame,
             text="0/4",
             font=("Helvetica", 11, "bold"),
             text_color=COLORS['secondary']
         )
-        self.floating_cycle_label.pack(side='left', padx=(0, 4))
+        self.floating_cycle_label.grid(row=1, column=0, sticky="w", pady=(6, 0))
 
-        # Fortschritts-Kreise (4 kleine Punkte)
         self.floating_progress_frame = ctk.CTkFrame(self.floating_inner_frame, fg_color="transparent")
-        self.floating_progress_frame.pack(side='left', padx=(0, 8))
+        self.floating_progress_frame.grid(row=1, column=1, sticky="w", pady=(6, 0))
 
         self.floating_circles = []
         for i in range(4):
@@ -255,44 +275,21 @@ class FocusForge(ctk.CTk):
             circle.pack(side='left', padx=1)
             self.floating_circles.append(circle)
 
-        # Trennlinie
-        separator2 = ctk.CTkFrame(self.floating_inner_frame, width=1, height=18, fg_color=COLORS['secondary'])
-        separator2.pack(side='left', padx=(0, 8))
-
-        # Status-Anzeige
-        self.floating_status_label = ctk.CTkLabel(
-            self.floating_inner_frame,
-            text="Fokus",
-            font=("Helvetica", 11),
-            text_color=COLORS['primary']
-        )
-        self.floating_status_label.pack(side='left', padx=(0, 8))
-
-        # Skip-Button
         self.floating_skip_btn = ctk.CTkButton(
             self.floating_inner_frame,
             text="⏭",
             command=self.skip_from_floating,
-            width=28,
-            height=28,
-            corner_radius=14,
+            width=26,
+            height=26,
+            corner_radius=13,
             fg_color=COLORS['secondary'],
             hover_color="#4a5568",
             text_color=COLORS['fg'],
             font=("Helvetica", 12)
         )
-        self.floating_skip_btn.pack(side='left')
+        self.floating_skip_btn.grid(row=1, column=2, sticky="e", pady=(6, 0))
 
-        # Klick führt zum Pomodoro-Tab (außer Skip-Button)
-        clickable_widgets = [self.floating_timer, self.floating_inner_frame, self.floating_icon_label,
-                            self.floating_time_label, self.floating_status_label,
-                            separator, separator2, self.floating_progress_frame,
-                            self.floating_cycle_label]
-        clickable_widgets.extend(self.floating_circles)
-
-        for widget in clickable_widgets:
-            widget.bind("<Button-1>", lambda e: self.show_pomodoro())
-            widget.configure(cursor="hand2")
+        # Klick-Navigation entfernt (Sidebar reicht)
 
     def skip_from_floating(self):
         """Überspringt die aktuelle Phase vom Floating Timer aus"""
@@ -305,7 +302,7 @@ class FocusForge(ctk.CTk):
             self.create_floating_timer()
 
         if not self.floating_timer_visible:
-            self.floating_timer.place(relx=1.0, rely=1.0, x=-20, y=-20, anchor="se")
+            self.floating_timer.place(relx=0.5, rely=1.0, x=0, y=-18, anchor="s")
             self.floating_timer_visible = True
 
     def hide_floating_timer(self):
@@ -329,7 +326,7 @@ class FocusForge(ctk.CTk):
 
             # Update Zähler
             if hasattr(self, 'floating_cycle_label') and cycle_position is not None:
-                self.floating_cycle_label.configure(text=f"{cycle_position}/4")
+                self.floating_cycle_label.configure(text=f"{self.pomodoro_tab.get_display_cycle_position()}/4")
 
             # Update Fortschritts-Kreise
             if hasattr(self, 'floating_circles') and cycle_position is not None:

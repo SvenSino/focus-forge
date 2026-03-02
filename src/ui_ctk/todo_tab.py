@@ -3,34 +3,47 @@ ToDo-Tab für FocusForge
 Aufgabenverwaltung mit Prioritäten und Datumsfiltern
 """
 import customtkinter as ctk
-from datetime import datetime
+from datetime import datetime, timedelta
 from src.storage import Storage
 from src.constants import COLORS, PRIORITIES
+from src.ui_ctk.ui_helpers import Tooltip, create_centered_header
 
 
 class TodoTab(ctk.CTkFrame):
-    """ToDo-Listen Tab mit Aufgabenverwaltung"""
+    """Tab für die ToDo-Verwaltung.
+
+    Unterstützt Erstellen, Abschließen, Priorisieren (Sterne), Archivieren
+    und Wiederherstellen von Aufgaben. Wiederkehrende Aufgaben werden
+    automatisch auf das nächste gültige Datum vorgerückt.
+    """
 
     def __init__(self, parent):
+        """
+        Args:
+            parent: Übergeordnetes CTk-Widget (Content-Frame der Hauptapp)
+        """
         super().__init__(parent, fg_color=COLORS['bg'])
         self.storage = Storage()
         self.show_archive = False
+        self.page = None
         self.setup_ui()
         self.load_todos()
 
     def setup_ui(self):
         """Erstellt die UI-Komponenten"""
+        # Page-Container begrenzt die maximale Breite im Content-Bereich
+        self.page = ctk.CTkFrame(self, fg_color=COLORS['bg'])
+        self.page.place(relx=0.5, rely=0.0, anchor="n", relheight=1.0)
+        self.bind("<Configure>", self._on_resize)
+
         # Header
-        header = ctk.CTkLabel(
-            self,
-            text="ToDo-Liste",
-            font=("Helvetica", 24, "bold"),
-            text_color=COLORS['fg']
-        )
-        header.pack(pady=20)
+        header_frame, _ = create_centered_header(self.page, "ToDo-Liste")
+
+        separator = ctk.CTkFrame(self.page, height=1, fg_color=COLORS['border'])
+        separator.pack(fill='x', padx=20, pady=(0, 15))
 
         # Eingabebereich
-        input_frame = ctk.CTkFrame(self, fg_color=COLORS['bg'])
+        input_frame = ctk.CTkFrame(self.page, fg_color=COLORS['bg'])
         input_frame.pack(fill='x', padx=20, pady=10)
 
         # Aufgabentitel
@@ -62,6 +75,16 @@ class TodoTab(ctk.CTkFrame):
         self.date_entry.insert(0, datetime.now().strftime("%Y-%m-%d"))
         self.date_entry.pack(side='left', padx=(0, 10))
 
+        # Wiederholung
+        self.repeat_var = ctk.StringVar(value="Keine")
+        repeat_menu = ctk.CTkOptionMenu(
+            input_frame,
+            variable=self.repeat_var,
+            values=["Keine", "Täglich", "Wöchentlich"],
+            width=120
+        )
+        repeat_menu.pack(side='left', padx=(0, 10))
+
         # Hinzufügen-Button
         add_btn = ctk.CTkButton(
             input_frame,
@@ -73,7 +96,7 @@ class TodoTab(ctk.CTkFrame):
         add_btn.pack(side='left')
 
         # Tab-Buttons für Aktiv/Archiv
-        tab_frame = ctk.CTkFrame(self, fg_color=COLORS['bg'])
+        tab_frame = ctk.CTkFrame(self.page, fg_color=COLORS['bg'])
         tab_frame.pack(fill='x', padx=20, pady=(15, 5))
 
         self.active_btn = ctk.CTkButton(
@@ -101,7 +124,7 @@ class TodoTab(ctk.CTkFrame):
         self.archive_btn.pack(side='left')
 
         # Suchfeld
-        search_frame = ctk.CTkFrame(self, fg_color=COLORS['bg'])
+        search_frame = ctk.CTkFrame(self.page, fg_color=COLORS['bg'])
         search_frame.pack(fill='x', padx=20, pady=(5, 10))
 
         self.search_var = ctk.StringVar(value="")
@@ -112,15 +135,27 @@ class TodoTab(ctk.CTkFrame):
             height=32
         )
         self.search_entry.pack(fill='x')
+        self.search_entry.insert(0, "Suche")
+        self.search_entry.bind("<FocusIn>", self._clear_search_placeholder)
+        self.search_entry.bind("<FocusOut>", self._restore_search_placeholder)
         self.search_entry.bind("<KeyRelease>", lambda e: self.load_todos())
 
         # ScrollableFrame für ToDos
         self.todos_frame = ctk.CTkScrollableFrame(
-            self,
+            self.page,
             fg_color=COLORS['bg'],
             height=400
         )
         self.todos_frame.pack(fill='both', expand=True, padx=20, pady=10)
+
+    def _on_resize(self, event=None):
+        width = self.winfo_width()
+        available = max(720, width - 40)
+        target = int(width * 0.6)
+        target = min(1000, target, available)
+        target = max(720, target)
+        if self.page:
+            self.page.place_configure(width=target)
 
     def add_todo(self):
         """Fügt neues ToDo hinzu"""
@@ -130,8 +165,10 @@ class TodoTab(ctk.CTkFrame):
 
         priority = self.priority_var.get()
         date = self.date_entry.get()
+        repeat_map = {"Keine": None, "Täglich": "daily", "Wöchentlich": "weekly"}
+        repeat = repeat_map.get(self.repeat_var.get(), None)
 
-        self.storage.add_todo(title, priority, date)
+        self.storage.add_todo(title, priority, date, repeat=repeat)
         self.task_entry.delete(0, 'end')
         self.load_todos()
 
@@ -152,7 +189,7 @@ class TodoTab(ctk.CTkFrame):
     def get_starred_count(self):
         """Gibt die Anzahl der markierten Todos zurück"""
         todos = self.storage.load_todos()
-        return len([t for t in todos if t.get('starred', False)])
+        return len([todo for todo in todos if todo.starred])
 
     def load_todos(self):
         """Lädt und zeigt alle ToDos an"""
@@ -160,19 +197,22 @@ class TodoTab(ctk.CTkFrame):
         for widget in self.todos_frame.winfo_children():
             widget.destroy()
 
+        # Suchbegriff normalisieren
         query = self.search_var.get().strip().lower() if hasattr(self, 'search_var') else ""
+        if query == "suche":
+            query = ""
 
         if self.show_archive:
             todos = self.storage.load_archived_todos()
             if query:
                 todos = [
-                    t for t in todos
-                    if query in t.get('title', '').lower()
-                    or query in t.get('priority', '').lower()
-                    or query in t.get('date', '')
+                    todo for todo in todos
+                    if query in todo.title.lower()
+                    or query in todo.priority.lower()
+                    or query in todo.date
                 ]
             # Sortiere nach Archivierungsdatum (neueste zuerst)
-            todos.sort(key=lambda x: x.get('archived_at', ''), reverse=True)
+            todos.sort(key=lambda x: x.archived_at or '', reverse=True)
             for todo in todos:
                 self.create_archived_todo_widget(todo)
 
@@ -186,22 +226,23 @@ class TodoTab(ctk.CTkFrame):
                 empty_label.pack(pady=40)
         else:
             todos = self.storage.load_todos()
+            todos = self._normalize_recurring_todos(todos)
             if query:
                 todos = [
-                    t for t in todos
-                    if query in t.get('title', '').lower()
-                    or query in t.get('priority', '').lower()
-                    or query in t.get('date', '')
+                    todo for todo in todos
+                    if query in todo.title.lower()
+                    or query in todo.priority.lower()
+                    or query in todo.date
                 ]
             priority_order = {'Hoch': 0, 'Mittel': 1, 'Niedrig': 2}
 
             # Trenne in starred und normale Todos
-            starred_todos = [t for t in todos if t.get('starred', False)]
-            normal_todos = [t for t in todos if not t.get('starred', False)]
+            starred_todos = [todo for todo in todos if todo.starred]
+            normal_todos = [todo for todo in todos if not todo.starred]
 
-            # Sortiere beide Listen
-            starred_todos.sort(key=lambda x: (x['date'], priority_order.get(x['priority'], 3)))
-            normal_todos.sort(key=lambda x: (x['date'], priority_order.get(x['priority'], 3)))
+            # Sortiere beide Listen direkt über _get_effective_priority
+            starred_todos.sort(key=lambda x: (x.date, priority_order.get(self._get_effective_priority(x), 3)))
+            normal_todos.sort(key=lambda x: (x.date, priority_order.get(self._get_effective_priority(x), 3)))
 
             # Priorisierte Todos in eigenem Bereich (wenn vorhanden)
             if starred_todos:
@@ -270,12 +311,20 @@ class TodoTab(ctk.CTkFrame):
                 )
                 empty_label.pack(pady=40)
 
+    def _clear_search_placeholder(self, event=None):
+        if self.search_entry.get().strip().lower() == "suche":
+            self.search_entry.delete(0, 'end')
+
+    def _restore_search_placeholder(self, event=None):
+        if not self.search_entry.get().strip():
+            self.search_entry.insert(0, "Suche")
+
     def create_todo_widget(self, todo, is_starred_section=False):
         """Erstellt Widget für einzelnes ToDo"""
-        # Container für ToDo
-        completed = todo.get('completed', False)
-        starred = todo.get('starred', False)
-        priority_color = COLORS.get(todo['priority'].lower(), COLORS['secondary'])
+        completed = todo.completed
+        starred = todo.starred
+        effective_priority = self._get_effective_priority(todo)
+        priority_color = COLORS.get(effective_priority.lower(), COLORS['secondary'])
 
         # Leicht andere Hintergrundfarbe für priorisierte Todos
         bg_color = "#363636" if is_starred_section else "#2d2d2d"
@@ -301,7 +350,7 @@ class TodoTab(ctk.CTkFrame):
         checkbox = ctk.CTkCheckBox(
             left_frame,
             text="",
-            command=lambda tid=todo['id']: self.toggle_todo(tid),
+            command=lambda tid=todo.id: self.toggle_todo(tid),
             width=24,
             height=24,
             checkbox_width=20,
@@ -316,7 +365,7 @@ class TodoTab(ctk.CTkFrame):
         star_btn = ctk.CTkButton(
             left_frame,
             text="★" if starred else "☆",
-            command=lambda tid=todo['id']: self.toggle_star(tid),
+            command=lambda tid=todo.id: self.toggle_star(tid),
             width=24,
             height=24,
             corner_radius=4,
@@ -345,7 +394,7 @@ class TodoTab(ctk.CTkFrame):
         if completed:
             title_label = ctk.CTkLabel(
                 text_frame,
-                text=todo['title'],
+                text=todo.title,
                 font=("Helvetica", 14, "overstrike"),
                 text_color=COLORS['secondary'],
                 anchor='w'
@@ -353,7 +402,7 @@ class TodoTab(ctk.CTkFrame):
         else:
             title_label = ctk.CTkLabel(
                 text_frame,
-                text=todo['title'],
+                text=todo.title,
                 font=("Helvetica", 14, "bold"),
                 text_color=COLORS['fg'],
                 anchor='w'
@@ -362,7 +411,7 @@ class TodoTab(ctk.CTkFrame):
 
         date_label = ctk.CTkLabel(
             text_frame,
-            text=f"{todo['date']} · {todo['priority']}",
+            text=f"{todo.date} · {effective_priority}",
             font=("Helvetica", 11),
             text_color=COLORS['secondary'],
             anchor='w'
@@ -378,7 +427,7 @@ class TodoTab(ctk.CTkFrame):
             archive_btn = ctk.CTkButton(
                 btn_frame,
                 text="📦",
-                command=lambda tid=todo['id']: self.archive_completed_todo(tid),
+                command=lambda tid=todo.id: self.archive_completed_todo(tid),
                 width=30,
                 height=30,
                 corner_radius=6,
@@ -387,12 +436,13 @@ class TodoTab(ctk.CTkFrame):
                 font=("Helvetica", 14)
             )
             archive_btn.pack(side='left', padx=2)
+            Tooltip(archive_btn, "Archivieren")
 
         # Löschen-Button
         delete_btn = ctk.CTkButton(
             btn_frame,
             text="✕",
-            command=lambda tid=todo['id']: self.delete_todo(tid),
+            command=lambda tid=todo.id: self.delete_todo(tid),
             width=30,
             height=30,
             corner_radius=6,
@@ -404,7 +454,7 @@ class TodoTab(ctk.CTkFrame):
 
     def create_archived_todo_widget(self, todo):
         """Erstellt Widget für archiviertes ToDo"""
-        priority_color = COLORS.get(todo['priority'].lower(), COLORS['secondary'])
+        priority_color = COLORS.get(todo.priority.lower(), COLORS['secondary'])
 
         todo_frame = ctk.CTkFrame(
             self.todos_frame,
@@ -446,17 +496,17 @@ class TodoTab(ctk.CTkFrame):
 
         title_label = ctk.CTkLabel(
             text_frame,
-            text=todo['title'],
+            text=todo.title,
             font=("Helvetica", 14),
             text_color=COLORS['secondary'],
             anchor='w'
         )
         title_label.pack(anchor='w')
 
-        archived_at = todo.get('archived_at', '')[:10]
+        archived_at = (todo.archived_at or '')[:10]
         date_label = ctk.CTkLabel(
             text_frame,
-            text=f"Erledigt: {todo['date']} · Archiviert: {archived_at}",
+            text=f"Erledigt: {todo.date} · Archiviert: {archived_at}",
             font=("Helvetica", 11),
             text_color=COLORS['secondary'],
             anchor='w'
@@ -471,7 +521,7 @@ class TodoTab(ctk.CTkFrame):
         restore_btn = ctk.CTkButton(
             btn_frame,
             text="↩",
-            command=lambda: self.restore_todo(todo['id']),
+            command=lambda: self.restore_todo(todo.id),
             width=30,
             height=30,
             corner_radius=6,
@@ -485,7 +535,7 @@ class TodoTab(ctk.CTkFrame):
         delete_btn = ctk.CTkButton(
             btn_frame,
             text="✕",
-            command=lambda: self.delete_archived_todo(todo['id']),
+            command=lambda: self.delete_archived_todo(todo.id),
             width=30,
             height=30,
             corner_radius=6,
@@ -499,26 +549,82 @@ class TodoTab(ctk.CTkFrame):
         """Markiert ToDo als erledigt/unerledigt"""
         todos = self.storage.load_todos()
         for todo in todos:
-            if todo['id'] == todo_id:
-                todo['completed'] = not todo.get('completed', False)
+            if todo.id == todo_id:
+                todo.completed = not todo.completed
+                if todo.completed and todo.repeat in ('daily', 'weekly'):
+                    next_date = self._get_next_repeat_date(todo.date, todo.repeat)
+                    self.storage.add_todo(
+                        todo.title,
+                        todo.priority,
+                        next_date,
+                        repeat=todo.repeat,
+                        auto_priority=todo.auto_priority
+                    )
                 break
         self.storage.save_todos(todos)
         self.load_todos()
 
+    def _get_effective_priority(self, todo):
+        """Berechnet eine automatische Priorität anhand des Datums"""
+        if not todo.auto_priority or todo.completed:
+            return todo.priority
+        try:
+            due_date = datetime.strptime(todo.date, "%Y-%m-%d").date()
+        except ValueError:
+            return todo.priority
+        today = datetime.now().date()
+        days = (due_date - today).days
+        if days <= 0:
+            return 'Hoch'
+        if days <= 3:
+            return 'Mittel'
+        return 'Niedrig'
+
+    def _get_next_repeat_date(self, date_str, repeat):
+        """Berechnet das nächste Datum für wiederkehrende Aufgaben"""
+        try:
+            current = datetime.strptime(date_str, "%Y-%m-%d").date()
+        except ValueError:
+            current = datetime.now().date()
+        if repeat == 'weekly':
+            current = current + timedelta(days=7)
+        else:
+            current = current + timedelta(days=1)
+        return current.strftime("%Y-%m-%d")
+
+    def _normalize_recurring_todos(self, todos):
+        """Zieht wiederkehrende Aufgaben auf das nächste gültige Datum"""
+        changed = False
+        today = datetime.now().date()
+        for todo in todos:
+            if todo.repeat in ('daily', 'weekly') and not todo.completed:
+                try:
+                    due = datetime.strptime(todo.date, "%Y-%m-%d").date()
+                except ValueError:
+                    continue
+                step = timedelta(days=7) if todo.repeat == 'weekly' else timedelta(days=1)
+                todo_changed = False
+                while due < today:
+                    due += step
+                    changed = True
+                    todo_changed = True
+                if todo_changed:
+                    todo.date = due.strftime("%Y-%m-%d")
+        if changed:
+            self.storage.save_todos(todos)
+        return todos
+
     def toggle_star(self, todo_id):
         """Markiert ToDo mit Stern (max 3)"""
         todos = self.storage.load_todos()
-        starred_count = len([t for t in todos if t.get('starred', False)])
+        starred_count = len([todo for todo in todos if todo.starred])
 
         for todo in todos:
-            if todo['id'] == todo_id:
-                is_starred = todo.get('starred', False)
-                if is_starred:
-                    # Stern entfernen
-                    todo['starred'] = False
+            if todo.id == todo_id:
+                if todo.starred:
+                    todo.starred = False
                 elif starred_count < 3:
-                    # Stern hinzufügen (nur wenn weniger als 3)
-                    todo['starred'] = True
+                    todo.starred = True
                 break
         self.storage.save_todos(todos)
         self.load_todos()

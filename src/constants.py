@@ -6,6 +6,10 @@ Konfigurationskonstanten für FocusForge
 COLORS = {
     'bg': '#1a1a1a',
     'fg': '#ffffff',
+    'muted': '#7f8b99',
+    'surface': '#242424',
+    'surface_alt': '#2d2d2d',
+    'border': '#2f2f2f',
     'primary': '#2563eb',
     'secondary': '#64748b',
     'success': '#10b981',
@@ -40,7 +44,8 @@ SETTINGS_DEFAULTS = {
         'short_break': 5,
         'long_break': 15
     },
-    'auto_start': False
+    'auto_start': False,
+    'flashcards_new_per_day': 10
 }
 
 # Prioritäten

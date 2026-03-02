@@ -1,0 +1,379 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{booktabs}
+
+\geometry{margin=2.5cm}
+
+\title{FocusForge -- Technische Dokumentation\\[0.5em]\large Eine Desktop-Anwendung für strukturiertes Lernen}
+\author{}
+\date{\today}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!80!black},
+  stringstyle=\color{green!60!black},
+  commentstyle=\color{gray},
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!5},
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  showstringspaces=false
+}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Einleitung und Zielsetzung}
+
+FocusForge ist eine in Python entwickelte Desktop-Anwendung, die drei fundamentale Aspekte des Lernens in einer einheitlichen Oberfläche vereint. Die Anwendung adressiert das Problem, dass Studierende häufig mehrere separate Werkzeuge für Aufgabenverwaltung, Zeitmanagement und Wissensretention nutzen müssen, was zu Kontextwechseln und Fragmentierung des Arbeitsablaufs führt.
+
+Die Architektur der Anwendung folgt einem modularen Ansatz, bei dem jedes Funktionsmodul als eigenständiger Tab implementiert ist, während gemeinsame Funktionalitäten wie Datenpersistenz und Konfiguration zentral verwaltet werden. Die Benutzeroberfläche basiert auf CustomTkinter, einer modernen Erweiterung des klassischen Tkinter-Frameworks, die eine zeitgemäße Ästhetik mit nativer Performance verbindet.
+
+Im Kern implementiert FocusForge drei miteinander verzahnte Konzepte: Die ToDo-Verwaltung ermöglicht die strukturierte Erfassung und Priorisierung von Aufgaben. Der Pomodoro-Timer unterstützt fokussierte Arbeitsphasen durch ein bewährtes Zeitmanagement-System. Das Flashcard-Modul implementiert den SM-2-Algorithmus für Spaced Repetition, wodurch Lerninhalte optimal im Langzeitgedächtnis verankert werden.
+
+\section{Architektur und Anwendungsstruktur}
+
+\subsection{Das Hauptfenster als Orchestrator}
+
+Die Klasse \texttt{FocusForge} in \texttt{app.py} fungiert als zentrale Steuerungsinstanz der Anwendung. Sie erbt von \texttt{ctk.CTk} und ist damit das Hauptfenster, das alle anderen Komponenten koordiniert. Bei der Initialisierung werden zunächst die persistierten Einstellungen über die \texttt{Storage}-Klasse geladen, was unter anderem die zuletzt verwendete Fenstergröße und den zuletzt aktiven Tab umfasst.
+
+\begin{lstlisting}[caption={Initialisierung des Hauptfensters}]
+class FocusForge(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.storage = Storage()
+        self.settings = self.storage.load_settings()
+        self.geometry(self.settings.get('window_geometry', "1000x700"))
+\end{lstlisting}
+
+Das Layout der Anwendung folgt einem zweispaltigen Design: Links befindet sich eine feststehende Sidebar mit Navigationsbuttons, rechts der dynamische Content-Bereich. Die Sidebar enthält neben den Navigationsbuttons auch einen schwebenden Timer, der bei laufendem Pomodoro den aktuellen Status anzeigt, unabhängig davon, welcher Tab gerade aktiv ist. Diese Entscheidung ermöglicht es dem Nutzer, während einer Fokusphase Flashcards zu lernen oder Aufgaben zu verwalten, ohne den Überblick über die verbleibende Zeit zu verlieren.
+
+\subsection{Die Tab-Verwaltung}
+
+Die Navigation zwischen den drei Hauptbereichen erfolgt über die Methoden \texttt{show\_todo()}, \texttt{show\_pomodoro()} und \texttt{show\_flashcards()}. Diese Methoden folgen einem einheitlichen Muster: Zunächst wird der aktuelle Tab ausgeblendet, dann wird der gewünschte Tab entweder erstellt (bei Erstaufruf) oder reaktiviert (bei wiederholtem Aufruf). Dieses Lazy-Loading-Prinzip sorgt dafür, dass Tabs erst bei Bedarf initialisiert werden, was die Startzeit der Anwendung verkürzt.
+
+\begin{lstlisting}[caption={Lazy-Loading der Tabs}]
+def show_flashcards(self):
+    self.hide_all_tabs()
+    if not self.flashcard_tab:
+        self.flashcard_tab = FlashcardTab(self.content_frame)
+        self.flashcard_tab.grid(row=0, column=0, sticky="nsew")
+    else:
+        self.flashcard_tab.grid(row=0, column=0, sticky="nsew")
+        self.flashcard_tab.show_overview()  # Refresh bei Rückkehr
+\end{lstlisting}
+
+Beim Wechsel zu einem bereits existierenden Tab wird zusätzlich ein Refresh durchgeführt. Im Fall des Flashcard-Tabs bedeutet dies, dass die Übersicht mit aktualisierten Statistiken neu gerendert wird. Dadurch sieht der Nutzer sofort, wenn sich die Anzahl fälliger Karten geändert hat.
+
+\subsection{Der schwebende Timer}
+
+Eine besondere Komponente ist der Floating Timer, der in der Sidebar erscheint, sobald ein Pomodoro gestartet wird. Die Kommunikation zwischen dem \texttt{PomodoroTab} und dem Hauptfenster erfolgt über einen Callback-Mechanismus. Bei der Erstellung des Pomodoro-Tabs wird eine Referenz auf die Methode \texttt{handle\_timer\_update} übergeben.
+
+Der Timer empfängt bei jedem Tick sowie bei Start- und Stopp-Ereignissen Informationen über den aktuellen Zustand. Diese Entkopplung ermöglicht es, den Timer-Status an beliebigen Stellen der Anwendung darzustellen, ohne dass der Pomodoro-Tab selbst wissen muss, wo diese Darstellung erfolgt. Der schwebende Timer zeigt nicht nur die verbleibende Zeit, sondern auch die aktuelle Phase (Fokus, Kurze Pause, Lange Pause) sowie den Fortschritt im Vier-Pomodoro-Zyklus durch farblich codierte Kreise an.
+
+\section{Die Datenpersistenz-Schicht}
+
+\subsection{Aufbau der Storage-Klasse}
+
+Die Klasse \texttt{Storage} in \texttt{src/storage.py} kapselt sämtliche Dateizugriffe und stellt eine einheitliche Schnittstelle für alle Module bereit. Bei der Instanziierung wird das Datenverzeichnis erstellt, falls es nicht existiert, und leere JSON-Dateien werden für alle benötigten Datentypen angelegt.
+
+Die Entscheidung für JSON als Speicherformat wurde bewusst getroffen, um mehrere Vorteile zu nutzen: Die Daten sind menschenlesbar und können bei Bedarf manuell bearbeitet werden. Es wird kein externer Datenbankserver benötigt, was die Installation und Portabilität vereinfacht. Die Serialisierung und Deserialisierung erfolgt über die Python-Standardbibliothek ohne zusätzliche Abhängigkeiten.
+
+\begin{lstlisting}[caption={Die interne Speicherlogik}]
+def _save_json(self, filepath: str, data: Any):
+    with open(filepath, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def _load_json(self, filepath: str) -> Any:
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+\end{lstlisting}
+
+Die Fehlerbehandlung beim Laden ist bewusst tolerant gestaltet: Fehlt eine Datei oder ist sie beschädigt, wird statt eines Absturzes einfach eine leere Liste zurückgegeben. Dies erhöht die Robustheit der Anwendung, insbesondere beim ersten Start oder nach manuellen Eingriffen in die Datendateien.
+
+\subsection{Konfigurationsverwaltung}
+
+Die Einstellungen werden in einer separaten Datei gespeichert und beim Laden mit Standardwerten zusammengeführt. Dieser Merge-Mechanismus stellt sicher, dass die Anwendung auch nach Updates funktioniert, bei denen neue Einstellungsoptionen hinzukommen.
+
+\begin{lstlisting}[caption={Zusammenführung von Einstellungen mit Defaults}]
+def _merge_settings(self, data: Dict[str, Any]) -> Dict[str, Any]:
+    merged = SETTINGS_DEFAULTS.copy()
+    merged.update(data or {})
+    pomodoro_defaults = SETTINGS_DEFAULTS.get('pomodoro_minutes', {})
+    pomodoro_data = (data or {}).get('pomodoro_minutes', {})
+    merged['pomodoro_minutes'] = {**pomodoro_defaults, **pomodoro_data}
+    return merged
+\end{lstlisting}
+
+Die verschachtelte Struktur der Pomodoro-Einstellungen erfordert eine separate Behandlung, da ein einfaches \texttt{update()} die gesamte verschachtelte Struktur ersetzen würde, anstatt nur geänderte Werte zu übernehmen. Durch die explizite Zusammenführung auf beiden Ebenen bleiben Teilkonfigurationen erhalten.
+
+\section{Das ToDo-Modul}
+
+\subsection{Datenmodell und Operationen}
+
+Jede Aufgabe wird als Dictionary mit definierten Feldern gespeichert. Neben den offensichtlichen Attributen wie Titel, Priorität und Datum enthält jede Aufgabe einen Zeitstempel der Erstellung sowie einen booleschen Wert für den Erledigungsstatus. Die Priorisierungsfunktion (\texttt{starred}) ermöglicht es, bis zu drei Aufgaben besonders hervorzuheben.
+
+Die Methode \texttt{add\_todo} demonstriert das typische Muster für Schreiboperationen: Zuerst werden die bestehenden Daten geladen, dann wird der neue Eintrag hinzugefügt, und abschließend wird die gesamte Liste zurückgeschrieben. Die ID wird dabei als Inkrement der Listenlänge vergeben, was für eine lokale Einzelbenutzeranwendung ausreichend ist.
+
+\subsection{Das UI-Konzept des ToDo-Tabs}
+
+Die Klasse \texttt{TodoTab} implementiert eine zweigeteilte Ansicht mit aktiven und archivierten Aufgaben. Der Eingabebereich am oberen Rand enthält ein Textfeld für den Titel, ein Dropdown für die Priorität und ein Datumsfeld mit dem aktuellen Datum als Vorauswahl. Die Bestätigung kann sowohl über den Button als auch über die Enter-Taste erfolgen, was den Arbeitsfluss beschleunigt.
+
+Die Darstellung der Aufgabenliste unterscheidet zwischen priorisierten und normalen Aufgaben. Priorisierte Aufgaben erscheinen in einem eigenen Bereich mit goldener Sternmarkierung, was die visuelle Hierarchie unterstützt. Die Begrenzung auf drei Sterne pro Nutzer ist eine bewusste Designentscheidung, die dazu zwingt, wirklich nur die wichtigsten Aufgaben zu markieren.
+
+\begin{lstlisting}[caption={Trennung von priorisierten und normalen Aufgaben}]
+starred_todos = [t for t in todos if t.get('starred', False)]
+normal_todos = [t for t in todos if not t.get('starred', False)]
+
+starred_todos.sort(key=lambda x: (x['date'], priority_order.get(x['priority'], 3)))
+normal_todos.sort(key=lambda x: (x['date'], priority_order.get(x['priority'], 3)))
+\end{lstlisting}
+
+Die Sortierung erfolgt primär nach Datum und sekundär nach Priorität. Dadurch erscheinen dringende Aufgaben mit hoher Priorität vor weniger dringenden, unabhängig davon, wann sie erstellt wurden.
+
+\subsection{Archivierungsmechanismus}
+
+Erledigte Aufgaben können archiviert werden, wodurch sie aus der aktiven Liste verschwinden, aber nicht endgültig gelöscht werden. Dies ermöglicht einen späteren Rückblick auf abgeschlossene Arbeit und die Wiederherstellung versehentlich archivierter Einträge.
+
+Die Archivierung fügt dem Eintrag einen Zeitstempel hinzu und verschiebt ihn in eine separate JSON-Datei. Bei der Wiederherstellung wird dieser Zeitstempel entfernt und der Erledigungsstatus zurückgesetzt, sodass die Aufgabe wieder als offen erscheint.
+
+\section{Das Pomodoro-Modul}
+
+\subsection{Die Timer-Zustandsmaschine}
+
+Der Pomodoro-Timer implementiert einen Zustandsautomaten mit mehreren Phasen. Die zentrale Zustandsvariable \texttt{is\_break} unterscheidet zwischen Fokus- und Pausenphasen. Innerhalb der Pausenphasen differenziert \texttt{is\_long\_break} zwischen kurzen und langen Pausen. Die Variable \texttt{cycle\_position} verfolgt den Fortschritt im Vier-Pomodoro-Zyklus.
+
+\begin{lstlisting}[caption={Die Tick-Methode als Herzstück des Timers}]
+def tick(self):
+    if self.timer_running:
+        if self.time_remaining > 0:
+            self.time_remaining -= 1
+            time_str = self.format_time(self.time_remaining)
+            self.timer_label.configure(text=time_str)
+            if self.on_timer_update:
+                self.on_timer_update('tick', time_str, status, color,
+                                     self.cycle_position, self.is_long_break)
+            self.timer_job = self.after(1000, self.tick)
+        else:
+            self.timer_complete()
+\end{lstlisting}
+
+Die Methode \texttt{tick} wird jede Sekunde aufgerufen und aktualisiert sowohl die lokale Anzeige als auch den schwebenden Timer über den Callback. Die Verwendung von \texttt{self.after()} anstelle eines separaten Threads stellt sicher, dass alle UI-Aktualisierungen im Hauptthread erfolgen, was Threading-Probleme vermeidet.
+
+\subsection{Phasenwechsel und Zyklusverwaltung}
+
+Wenn der Timer abläuft, wird \texttt{timer\_complete()} aufgerufen. Diese Methode enthält die gesamte Logik für den Phasenwechsel. Nach einer Fokusphase wird ein Pomodoro gezählt und persistent gespeichert. Anschließend wird anhand der \texttt{cycle\_position} entschieden, ob eine kurze oder lange Pause folgt.
+
+\begin{lstlisting}[caption={Entscheidungslogik beim Phasenwechsel}]
+if not self.is_break:
+    self.pomodoro_count += 1
+    self.storage.add_pomodoro_stat()
+    self.progress_circles[self.cycle_position].configure(text_color=COLORS['success'])
+    self.cycle_position += 1
+
+    if self.cycle_position >= 4:
+        self.time_remaining = self.long_minutes * 60
+        self.status_label.configure(text="Lange Pause", text_color=COLORS['success'])
+        self.is_long_break = True
+        self.cycle_position = 0  # Reset für nächsten Zyklus
+    else:
+        self.time_remaining = self.short_minutes * 60
+        self.status_label.configure(text="Kurze Pause", text_color=COLORS['warning'])
+        self.is_long_break = False
+    self.is_break = True
+else:
+    self.time_remaining = self.focus_minutes * 60
+    self.is_break = False
+\end{lstlisting}
+
+Die Fortschrittskreise werden bei erfolgreichem Abschluss einer Fokusphase grün eingefärbt. Nach vier Fokusphasen wird der Zyklus zurückgesetzt, aber die Gesamtzahl der abgeschlossenen Pomodoros bleibt erhalten und wird in der Statistik gespeichert.
+
+\subsection{Die Auto-Start-Funktion}
+
+Eine optionale Funktion ist der automatische Start der nächsten Phase. Wenn \texttt{auto\_start} aktiviert ist, beginnt nach Ablauf eines Timers automatisch die nächste Phase, ohne dass der Nutzer eingreifen muss. Diese Einstellung wird persistent gespeichert und beim nächsten Start der Anwendung wiederhergestellt.
+
+\subsection{Statistik und Visualisierung}
+
+Die Pomodoro-Statistik wird in einem modalen Popup angezeigt, das über den Button in der Kopfzeile geöffnet wird. Das Popup bietet zwei Ansichten: eine Wochenübersicht und eine Monatsübersicht. Die Daten werden aus der JSON-Datei geladen und nach Datum aggregiert.
+
+Die Visualisierung erfolgt durch horizontale Balken, deren Länge proportional zur Anzahl der Pomodoros ist. Der höchste Wert im dargestellten Zeitraum dient als Referenz für die maximale Balkenlänge, sodass relative Unterschiede auch bei insgesamt niedrigen Zahlen erkennbar bleiben.
+
+\section{Das Flashcard-Modul und der SM-2-Algorithmus}
+
+\subsection{Grundlagen des Spaced-Repetition-Ansatzes}
+
+Das Flashcard-Modul implementiert einen wissenschaftlich fundierten Ansatz zur Wissensretention. Die Grundidee des Spaced Repetition ist, dass Informationen kurz vor dem Vergessen wiederholt werden sollten, um sie optimal im Langzeitgedächtnis zu verankern. Der SM-2-Algorithmus, ursprünglich 1987 von Piotr Wozniak für das SuperMemo-System entwickelt, berechnet individuelle Wiederholungsintervalle basierend auf der Qualität der Erinnerung.
+
+Jede Flashcard trägt drei Zustandsvariablen, die ihren Lernfortschritt beschreiben: Der \texttt{easiness}-Faktor (Startwert 2.5) gibt an, wie leicht die Karte zu merken ist. Das \texttt{interval} definiert die Anzahl der Tage bis zur nächsten Wiederholung. Die \texttt{repetitions}-Zahl zählt die erfolgreichen Wiederholungen in Folge.
+
+\subsection{Die Berechnung des nächsten Intervalls}
+
+Die zentrale Methode \texttt{calculate\_next\_review} in der Klasse \texttt{SpacedRepetition} implementiert die Kernlogik des Algorithmus. Zunächst wird der Easiness-Faktor nach der SM-2-Formel angepasst:
+
+\begin{equation}
+EF' = EF + (0.1 - (5 - q) \cdot (0.08 + (5 - q) \cdot 0.02))
+\end{equation}
+
+Dabei ist $q$ die Qualitätsbewertung (1-4) und $EF$ der bisherige Easiness-Faktor. Der neue Wert wird auf ein Minimum von 1.3 begrenzt, um zu verhindern, dass Karten durch wiederholte Fehler praktisch unlernbar werden.
+
+\begin{lstlisting}[caption={Berechnung des neuen Easiness-Faktors}]
+easiness = max(1.3, easiness + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)))
+\end{lstlisting}
+
+Die Intervallberechnung unterscheidet zwischen vier Fällen, die den UI-Bewertungen entsprechen. Bei ``Again'' oder ``Hard'' (Qualität 1 oder 2) wird die Karte als nicht erfolgreich gelernt betrachtet: Das Intervall wird auf Null gesetzt und die Wiederholungszählung beginnt von vorn. Die nächste Wiederholung erfolgt bereits nach wenigen Minuten.
+
+\begin{lstlisting}[caption={Intervallberechnung nach Qualitätsstufen}]
+if quality < 3:  # Again oder Hard
+    repetitions = 0
+    interval = 0
+else:
+    if quality == 4:  # Easy
+        if repetitions == 0:
+            interval = 2
+        elif repetitions == 1:
+            interval = 8
+        else:
+            interval = round(interval * easiness * 1.3)
+    else:  # Good
+        if repetitions == 0:
+            interval = 1
+        elif repetitions == 1:
+            interval = 6
+        else:
+            interval = round(interval * easiness)
+    repetitions += 1
+\end{lstlisting}
+
+Bei ``Good'' (Qualität 3) folgt die klassische SM-2-Progression: Das erste erfolgreiche Review führt zu einem Intervall von einem Tag, das zweite zu sechs Tagen, und ab dann multipliziert sich das Intervall mit dem Easiness-Faktor. Eine Karte mit dem Standard-Easiness von 2.5 würde nach dem dritten Review also ein Intervall von etwa 15 Tagen erhalten.
+
+Bei ``Easy'' (Qualität 4) sind die Intervalle aggressiver: 2 Tage, dann 8 Tage, dann Multiplikation mit Easiness mal 1.3. Dies belohnt sicheres Wissen mit längeren Pausen zwischen den Wiederholungen.
+
+\subsection{Minutenbasierte Wiederholungen}
+
+Eine Erweiterung gegenüber dem ursprünglichen SM-2 ist die Einführung minutenbasierter Wiederholungen für schwierige Karten. Wenn eine Karte als ``Again'' bewertet wird, erscheint sie nach 5 Minuten erneut. Bei ``Hard'' sind es 10 Minuten. Dies ermöglicht intensives Drilling von problematischen Inhalten innerhalb einer Lernsession.
+
+\begin{lstlisting}[caption={Minutenbasierte Wiederholung bei Fehlern}]
+if quality < 3:
+    minutes = 5 if quality == 1 else 10
+    next_review = (datetime.now() + timedelta(minutes=minutes)).isoformat()
+else:
+    next_review = (datetime.now() + timedelta(days=interval)).isoformat()
+\end{lstlisting}
+
+\subsection{Die Verknüpfung von UI und Algorithmus}
+
+Die Benutzeroberfläche des Flashcard-Moduls ist eng mit der Algorithmuslogik verzahnt. Die Übersichtsseite zeigt Statistiken, die direkt aus den Karteninformationen berechnet werden: ``Neu'' sind Karten ohne bisherige Wiederholung, ``In Bearbeitung'' sind Karten mit 1-2 Wiederholungen, und ``Gemeistert'' sind Karten mit mindestens 3 erfolgreichen Wiederholungen.
+
+\begin{lstlisting}[caption={Berechnung der Lernstatistiken}]
+def get_stats(flashcards: list) -> Dict[str, int]:
+    total = len(flashcards)
+    due = len(SpacedRepetition.get_due_cards(flashcards))
+    new = len([c for c in flashcards if c.get('repetitions', 0) == 0])
+    learning = len([c for c in flashcards if 0 < c.get('repetitions', 0) < 3])
+    mastered = len([c for c in flashcards if c.get('repetitions', 0) >= 3])
+    return {'total': total, 'due': due, 'new': new,
+            'learning': learning, 'mastered': mastered}
+\end{lstlisting}
+
+Im Lernmodus zeigen die Bewertungsbuttons nicht nur die Kategorie, sondern auch das resultierende Intervall. Die Methode \texttt{\_format\_interval\_label} berechnet dieses Intervall ohne tatsächliche Änderung der Karte, sodass der Nutzer vor der Auswahl sieht, wann die Karte wieder erscheinen wird.
+
+\begin{lstlisting}[caption={Vorausberechnung des Intervalls für die Button-Beschriftung}]
+def _format_interval_label(self, quality: int) -> str:
+    if quality < 3:
+        return "in 5 min" if quality == 1 else "in 10 min"
+    days = self._estimate_interval_days(quality)
+    if days <= 1:
+        return "morgen"
+    if days == 2:
+        return "in 2 Tagen"
+    return f"in {days} Tagen"
+\end{lstlisting}
+
+Diese Transparenz unterstützt den Nutzer bei der ehrlichen Selbsteinschätzung: Wer sieht, dass ``Easy'' zu einem Intervall von 20 Tagen führt, wird diese Option nur wählen, wenn er sich wirklich sicher ist.
+
+\subsection{Der Lernfluss im Detail}
+
+Beim Betreten des Lernmodus werden zunächst alle fälligen Karten ermittelt. Die Methode \texttt{get\_due\_cards} vergleicht den aktuellen Zeitpunkt mit dem gespeicherten \texttt{next\_review}-Datum jeder Karte. Fällige Karten werden zufällig gemischt, um Reihenfolge-Effekte zu vermeiden.
+
+\begin{lstlisting}[caption={Ermittlung fälliger Karten}]
+def get_due_cards(flashcards: list) -> list:
+    now = datetime.now()
+    due_cards = []
+    for card in flashcards:
+        next_review = datetime.fromisoformat(card.get('next_review', now.isoformat()))
+        if next_review <= now:
+            due_cards.append(card)
+    random.shuffle(due_cards)
+    return due_cards
+\end{lstlisting}
+
+Die erste fällige Karte wird in \texttt{self.current\_card} gespeichert und angezeigt. Zunächst ist nur die Frage sichtbar. Ein Klick auf ``Antwort zeigen'' setzt \texttt{self.show\_answer} auf \texttt{True} und rendert die Karte neu, diesmal mit Antwort und Bewertungsbuttons.
+
+Bei der Bewertung wird \texttt{rate\_card} aufgerufen. Diese Methode ruft den Algorithmus auf, speichert die aktualisierte Karte und zeigt dann die nächste fällige Karte. Falls keine weiteren Karten fällig sind, erscheint eine Erfolgsmeldung.
+
+\begin{lstlisting}[caption={Der Bewertungsvorgang}]
+def rate_card(self, quality):
+    updated_card = self.sr.calculate_next_review(self.current_card, quality)
+    self.storage.update_flashcard(
+        updated_card['id'],
+        easiness=updated_card['easiness'],
+        interval=updated_card['interval'],
+        repetitions=updated_card['repetitions'],
+        next_review=updated_card['next_review']
+    )
+    self.show_study()  # Lädt nächste Karte
+\end{lstlisting}
+
+\section{Die Benutzeroberfläche im Detail}
+
+\subsection{Responsive Gestaltung}
+
+Alle drei Tabs verwenden ein konsistentes Layout-System mit einem zentrierten Page-Container, dessen Breite sich an das Fenster anpasst. Die Methode \texttt{\_on\_resize} berechnet die optimale Breite basierend auf der verfügbaren Fenstergröße.
+
+\begin{lstlisting}[caption={Adaptive Breitenberechnung}]
+def _on_resize(self, event=None):
+    width = self.winfo_width()
+    available = max(720, width - 40)
+    target = int(width * 0.6)
+    target = min(1000, target, available)
+    target = max(720, target)
+    if self.page:
+        self.page.place_configure(width=target)
+\end{lstlisting}
+
+Die Berechnung stellt sicher, dass der Content-Bereich mindestens 720 Pixel breit ist, aber nie mehr als 1000 Pixel, und idealerweise etwa 60\% der Fensterbreite einnimmt. Dies gewährleistet Lesbarkeit sowohl auf kleinen Laptopbildschirmen als auch auf großen Monitoren.
+
+\subsection{Das Farbschema}
+
+Die Anwendung verwendet ein durchgängiges Dark-Theme, definiert in \texttt{src/constants.py}. Die Farbkonstanten sind semantisch benannt: \texttt{primary} für Hauptaktionen, \texttt{success} für positive Zustände, \texttt{warning} für Hinweise und \texttt{danger} für destruktive Aktionen. Die Prioritätsfarben (\texttt{low}, \texttt{medium}, \texttt{high}) korrespondieren mit den Aufgabenprioritäten und schaffen eine visuelle Verbindung zwischen Datenwerten und Darstellung.
+
+\subsection{Tooltips und Nutzerführung}
+
+Für kompakte Bedienelemente wie Icon-Buttons implementiert eine eigene \texttt{Tooltip}-Klasse kontextsensitive Hilfe. Bei Hover über den Button erscheint ein kleines Label mit Erklärungstext. Die Implementierung nutzt ein separates Toplevel-Fenster ohne Fensterdekorationen, das relativ zur Mausposition positioniert wird.
+
+\section{Zusammenfassung und Erweiterungsmöglichkeiten}
+
+FocusForge demonstriert, wie eine Desktop-Anwendung mit moderaten Mitteln eine signifikante Funktionalität bieten kann. Die Kombination aus CustomTkinter für die Oberfläche und JSON für die Persistenz ermöglicht eine schlanke Architektur ohne externe Abhängigkeiten.
+
+Die Implementierung des SM-2-Algorithmus zeigt, wie wissenschaftliche Erkenntnisse über Gedächtnis und Lernen in praktische Software übersetzt werden können. Die Erweiterung um minutenbasierte Wiederholungen adressiert ein häufiges Problem des ursprünglichen Algorithmus: das zu langsame Reagieren auf Fehler.
+
+Mögliche Erweiterungen umfassen die Integration von Benachrichtigungen für fällige Karten, den Export und Import von Kartensets, erweiterte Statistiken mit Langzeittrends sowie eine optionale Synchronisation über Cloud-Dienste. Die modulare Architektur der Anwendung würde solche Erweiterungen ohne grundlegende Umstrukturierung ermöglichen.
+
+\end{document}

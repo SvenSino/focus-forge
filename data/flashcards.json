@@ -1,12 +1,187 @@
 [
   {
     "id": 1,
-    "question": "Was macht guten Code aus?",
-    "answer": "Sinnvolle Kommentare",
-    "easiness": 2.5,
-    "interval": 0,
+    "question": "Hier ist eine Testkarte",
+    "answer": "asdfasdf",
+    "easiness": 2.0399999999999996,
+    "interval": 1,
+    "repetitions": 1,
+    "next_review": "2026-02-10T17:16:26.399536",
+    "created_at": "2026-02-05T12:31:02.192469"
+  },
+  {
+    "id": 2,
+    "question": "Eine Andr",
+    "answer": "Karte",
+    "easiness": 2.36,
+    "interval": 6,
+    "repetitions": 2,
+    "next_review": "2026-02-15T17:16:28.361799",
+    "created_at": "2026-02-05T12:31:42.239892"
+  },
+  {
+    "id": 3,
+    "question": "Wie viele Kontinente gibt es?",
+    "answer": "7",
+    "easiness": 2.36,
+    "interval": 1,
+    "repetitions": 1,
+    "next_review": "2026-02-10T17:17:46.293165",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-08T17:17:26.419723"
+  },
+  {
+    "id": 4,
+    "question": "Hauptstadt von Frankreich?",
+    "answer": "Paris",
+    "easiness": 2.3,
+    "interval": 6,
+    "repetitions": 2,
+    "next_review": "2026-02-15T17:17:51.469819",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-07T17:17:26.419723"
+  },
+  {
+    "id": 5,
+    "question": "2 + 2 = ?",
+    "answer": "4",
+    "easiness": 1.96,
+    "interval": 1,
     "repetitions": 0,
-    "next_review": "2026-02-05T11:50:41.403025",
-    "created_at": "2026-02-05T11:50:41.403046"
+    "next_review": "2026-02-10T17:17:58.994950",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-02T17:17:26.419723"
+  },
+  {
+    "id": 6,
+    "question": "Größter Planet im Sonnensystem?",
+    "answer": "Jupiter",
+    "easiness": 2.2,
+    "interval": 10,
+    "repetitions": 3,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-29T17:17:26.419723"
+  },
+  {
+    "id": 7,
+    "question": "Formel für Wasser?",
+    "answer": "H2O",
+    "easiness": 2.6,
+    "interval": 15,
+    "repetitions": 4,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-24T17:17:26.419723"
+  },
+  {
+    "id": 8,
+    "question": "Welche Sprache spricht man in Brasilien?",
+    "answer": "Portugiesisch",
+    "easiness": 2.8,
+    "interval": 25,
+    "repetitions": 5,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-14T17:17:26.419723"
+  },
+  {
+    "id": 9,
+    "question": "Was ist die Hauptstadt von Österreich?",
+    "answer": "Wien",
+    "easiness": 2.0,
+    "interval": 1,
+    "repetitions": 1,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-07T17:17:26.419723"
+  },
+  {
+    "id": 10,
+    "question": "Wie viele Tage hat ein Schaltjahr?",
+    "answer": "366",
+    "easiness": 2.7,
+    "interval": 6,
+    "repetitions": 2,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-02T17:17:26.419723"
+  },
+  {
+    "id": 11,
+    "question": "Wer schrieb 'Faust'?",
+    "answer": "Goethe",
+    "easiness": 2.4,
+    "interval": 12,
+    "repetitions": 3,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-27T17:17:26.419723"
+  },
+  {
+    "id": 12,
+    "question": "Was ist die Wurzel aus 81?",
+    "answer": "9",
+    "easiness": 2.3,
+    "interval": 18,
+    "repetitions": 4,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-21T17:17:26.419723"
+  },
+  {
+    "id": 13,
+    "question": "Nächste Primzahl nach 10?",
+    "answer": "11",
+    "easiness": 2.9,
+    "interval": 30,
+    "repetitions": 5,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-09T17:17:26.419723"
+  },
+  {
+    "id": 14,
+    "question": "Farbe der Sonne (von der Erde aus)?",
+    "answer": "Gelb",
+    "easiness": 2.1,
+    "interval": 6,
+    "repetitions": 2,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-02-02T17:17:26.419723"
+  },
+  {
+    "id": 15,
+    "question": "Welches Tier legt Eier und säugt dennoch?",
+    "answer": "Schnabeltier",
+    "easiness": 2.5,
+    "interval": 9,
+    "repetitions": 3,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-30T17:17:26.419723"
+  },
+  {
+    "id": 16,
+    "question": "Gegenpol zu Nord?",
+    "answer": "Süd",
+    "easiness": 2.7,
+    "interval": 21,
+    "repetitions": 4,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2026-01-18T17:17:26.419723"
+  },
+  {
+    "id": 17,
+    "question": "Was misst ein Thermometer?",
+    "answer": "Temperatur",
+    "easiness": 3.0,
+    "interval": 40,
+    "repetitions": 5,
+    "next_review": "2026-02-09T16:17:26.419723",
+    "created_at": "2026-02-09T17:16:04.794578",
+    "last_reviewed": "2025-12-30T17:17:26.419723"
   }
 ]

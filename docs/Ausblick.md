@@ -1,0 +1,4 @@
+- SM-2 Algo
+- Aktuelles Todo markieren und in Sidebar packen
+- Eigenständige Intervallanpassung
+- Statistiken für Karteikarten
