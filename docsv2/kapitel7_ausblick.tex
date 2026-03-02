@@ -1,0 +1,26 @@
+\section{Zusammenfassung und Ausblick}
+
+FocusForge zeigt, wie eine Desktop-Anwendung mit moderatem technischen Aufwand eine
+vollwertige Lernplattform realisieren kann. Die Drei-Schichten-Architektur trennt
+Präsentation, Logik und Datenhaltung sauber voneinander und macht einzelne Schichten
+austauschbar, ohne dass die anderen davon betroffen werden. JSON als Persistenzformat
+vermeidet externe Abhängigkeiten und hält die Datendateien für den Nutzer transparent
+und bei Bedarf manuell bearbeitbar. Dataclasses ersetzen rohe Dictionaries und bringen
+Typsicherheit sowie klare Felddokumentation ohne nennenswerten Mehraufwand.
+
+Der Einsatz des SM-2-Algorithmus demonstriert, wie wissenschaftliche Erkenntnisse über
+Gedächtnis und Lernen in praktische Software übersetzt werden können. Das Remapping der
+Bewertungsskala und die minutenbasierten Wiederholungen bei Fehlern machen den Algorithmus
+für kurze Lernsessions praxistauglich – zwei Anpassungen, die im ursprünglichen Papier
+nicht vorgesehen waren, aber den Alltagseinsatz erheblich verbessern. Der Callback-
+Mechanismus des schwebenden Timers ist ein weiteres Beispiel für das durchgängige Prinzip,
+Komponenten nur so viel voneinander wissen zu lassen, wie unbedingt nötig ist.
+
+Mögliche Erweiterungen wären der Export und Import von Kartensets als CSV oder JSON
+für geteiltes Lernen, Systembenachrichtigungen für fällige Karten auch bei minimierter
+Anwendung sowie eine Heatmap der Lernaktivität für langfristige Motivationsunterstützung.
+Eine optionale Cloud-Synchronisation würde den Einsatz auf mehreren Geräten ermöglichen,
+ohne den schlanken, datenbankfreien Grundansatz aufzugeben. Die modulare Architektur
+ist auf diese Erweiterungen vorbereitet: Neue Tabs lassen sich als eigenständige Klassen
+ergänzen, die \texttt{Storage}-Klasse kann um neue Entitäten erweitert werden, und die
+Logikschicht bleibt dabei vollständig unabhängig von der UI-Implementierung.

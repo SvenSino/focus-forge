@@ -1,0 +1,108 @@
+\section{Das Pomodoro-Modul}
+
+\subsection{Die Pomodoro-Technik}
+
+Die Pomodoro-Technik (Francesco Cirillo, 1980er Jahre) strukturiert Arbeit in
+Blöcke mit fest definierten Pausen. Ein klassischer Zyklus besteht aus vier
+Fokusphasen zu je 25 Minuten, jeweils getrennt durch kurze 5-Minuten-Pausen.
+Nach dem vierten Pomodoro folgt eine lange Pause von 15 Minuten. Alle Zeitwerte
+sind in FocusForge über die Einstellungen konfigurierbar.
+
+\subsection{Der Timer als Zustandsautomat}
+
+Abbildung~\ref{fig:pomodoro_fsm} zeigt die Zustände und Übergänge des Timers
+als endlichen Automaten.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  ->,
+  >=Stealth,
+  node distance=2.8cm,
+  every state/.style={draw, rounded corners=5pt, minimum width=2.4cm,
+                      minimum height=0.9cm, font=\small},
+  label/.style={font=\footnotesize, midway}
+]
+
+\node[state, fill=gray!15]  (bereit)  {Bereit};
+\node[state, fill=blue!15,  right=3.5cm of bereit]  (fokus)   {Fokus};
+\node[state, fill=orange!20, below right=1.8cm and 1.2cm of fokus] (kurz) {Kurze\\Pause};
+\node[state, fill=green!20,  below left=1.8cm  and 1.2cm of fokus] (lang) {Lange\\Pause};
+
+% Bereit -> Fokus
+\draw (bereit) edge node[above, font=\footnotesize]{Start} (fokus);
+
+% Fokus -> Kurze Pause (cycle < 4)
+\draw (fokus) edge[bend left=20]
+      node[right, font=\footnotesize]{Ablauf\\(Zyklus $<$ 4)} (kurz);
+
+% Kurze Pause -> Fokus
+\draw (kurz) edge[bend left=20]
+      node[left, font=\footnotesize]{Ablauf} (fokus);
+
+% Fokus -> Lange Pause (cycle == 4)
+\draw (fokus) edge[bend right=20]
+      node[left, font=\footnotesize]{Ablauf\\(Zyklus $=$ 4)} (lang);
+
+% Lange Pause -> Fokus
+\draw (lang) edge[bend right=20]
+      node[right, font=\footnotesize]{Ablauf\\(Reset)} (fokus);
+
+% Stop-Kante
+\draw (fokus) edge[bend left=50, looseness=1.2]
+      node[above, font=\footnotesize]{Stop} (bereit);
+
+\end{tikzpicture}
+\caption{Zustandsautomat des Pomodoro-Timers}
+\label{fig:pomodoro_fsm}
+\end{figure}
+
+Intern werden die Zustände durch drei boolesche Variablen kodiert:
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+Zustand        & \texttt{timer\_running} & \texttt{is\_break} & \texttt{is\_long\_break} \\
+\midrule
+Bereit         & \texttt{False}          & –                  & – \\
+Fokus          & \texttt{True}           & \texttt{False}     & – \\
+Kurze Pause    & \texttt{True}           & \texttt{True}      & \texttt{False} \\
+Lange Pause    & \texttt{True}           & \texttt{True}      & \texttt{True} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Die Tick-Methode}
+
+Der Timer wird durch wiederholte Aufrufe von \texttt{self.after(1000, self.tick)}
+realisiert. Das Tkinter-eigene Scheduling stellt sicher, dass alle UI-Zugriffe
+im Hauptthread stattfinden – Nebenläufigkeitsprobleme durch Threads werden
+so von vornherein vermieden.
+
+\begin{lstlisting}[caption={Die Tick-Methode als Herzstück des Timers}]
+def tick(self):
+    if self.timer_running:
+        if self.time_remaining > 0:
+            self.time_remaining -= 1
+            time_str = self.format_time(self.time_remaining)
+            self.timer_label.configure(text=time_str)
+            # Schwebenden Timer im Hauptfenster aktualisieren
+            if self.on_timer_update:
+                self.on_timer_update('tick', time_str, ...)
+            self.timer_job = self.after(1000, self.tick)
+        else:
+            self.timer_complete()
+\end{lstlisting}
+
+\subsection{Statistik und Streak}
+
+Jede abgeschlossene Fokusphase wird als Datensatz in \texttt{pomodoro\_stats.json}
+gespeichert. Die \texttt{Storage}-Klasse stellt Methoden zur Aggregation bereit:
+\texttt{get\_pomodoros\_for\_period(days)} liefert ein Datum-zu-Anzahl-Dictionary
+für den Statistik-Chart; \texttt{get\_pomodoro\_streak()} berechnet die aktuell
+laufende Tages-Streak durch Rückwärtsiteration über die zuletzt aktiven Tage.
+
+Die Visualisierung in der Statistik-Ansicht nutzt horizontale Balken,
+deren Länge proportional zur täglichen Pomodoro-Anzahl ist. Als Referenz dient
+der höchste Wert im dargestellten Zeitraum, damit Unterschiede auch bei
+insgesamt niedrigen Zahlen erkennbar bleiben.

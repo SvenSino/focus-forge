@@ -1,0 +1,38 @@
+\section{Einleitung und Zielsetzung}
+
+FocusForge ist eine in Python entwickelte Desktop-Anwendung für strukturiertes Lernen.
+Sie bündelt drei Werkzeuge, die Studierende typischerweise aus getrennten Apps beziehen,
+in einer einheitlichen Oberfläche: Aufgabenverwaltung, Zeitmanagement nach der
+Pomodoro-Technik und wissenschaftlich fundiertes Karteikarten-Lernen per Spaced Repetition.
+
+\subsection{Motivation}
+
+Häufig wechseln Studierende während einer Lernsession zwischen Browser, Notizen-App und
+Kalender hin und her. Dieser Kontextwechsel kostet nicht nur Zeit, sondern unterbricht
+auch den Fokus. FocusForge adressiert dieses Problem mit einem bewusst minimalistischen
+Ansatz: Alle notwendigen Werkzeuge sind über eine Seitenleiste erreichbar, ohne jemals
+das Hauptfenster verlassen zu müssen.
+
+\subsection{Technologiestack}
+
+\begin{itemize}
+  \item \textbf{Python 3.10+} als Laufzeitumgebung
+  \item \textbf{CustomTkinter} für die grafische Oberfläche – eine moderne Erweiterung
+        des klassischen Tkinter-Frameworks mit Dark-Theme-Unterstützung
+  \item \textbf{JSON-Dateien} als schlanke, datenbankfreie Persistenzschicht
+  \item \textbf{Python \texttt{dataclasses}} für typsichere Datenmodelle
+  \item \textbf{SM-2-Algorithmus} (SuperMemo 2, 1987) für optimale Lernintervalle
+\end{itemize}
+
+\subsection{Funktionsüberblick}
+
+\begin{description}
+  \item[ToDo-Verwaltung] Aufgaben mit Priorität, Fälligkeitsdatum und Wiederholungs\-optionen;
+    Stern-Markierung für bis zu drei Fokusaufgaben; Archiv für abgeschlossene Einträge.
+  \item[Pomodoro-Timer] Konfigurierbarer Fokus-/Pause-Rhythmus im klassischen
+    25-5-5-5-15-Minuten-Zyklus; schwebender Timer in der Seitenleiste bleibt
+    sichtbar während andere Tabs genutzt werden; Statistik mit Wochen- und Monatsansicht.
+  \item[Flashcard-Lernen] Karteikartenverwaltung mit SM-2-basierter Lernplanung;
+    vier Bewertungsstufen (Again / Hard / Good / Easy); automatische Tagesplanung
+    neuer und fälliger Karten; Lernfortschritts-Dashboard.
+\end{description}

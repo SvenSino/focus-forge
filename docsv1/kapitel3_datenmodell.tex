@@ -1,0 +1,105 @@
+\section{Datenmodell}
+
+Alle persistenten Entitäten sind als Python-\texttt{dataclass} in \texttt{src/models.py}
+definiert. Der Einsatz von Dataclasses bringt gegenüber rohen Dictionaries drei
+Vorteile: Typsicherheit zur Entwicklungszeit, IDE-Autovervollständigung und klar
+dokumentierte Felder im Quellcode.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  field/.style={font=\ttfamily\small},
+  header/.style={font=\bfseries\small, fill=blue!18, draw=blue!40,
+                 minimum width=5.2cm, minimum height=0.6cm},
+  row/.style={font=\ttfamily\footnotesize, draw=gray!30,
+              minimum width=5.2cm, minimum height=0.5cm},
+  node distance=0pt
+]
+
+% --- Todo ---
+\node[header] (th) {Todo};
+\node[row, below=of th] (t1)  {id: int};
+\node[row, below=of t1] (t2)  {title: str};
+\node[row, below=of t2] (t3)  {priority: str};
+\node[row, below=of t3] (t4)  {date: str};
+\node[row, below=of t4] (t5)  {completed: bool = False};
+\node[row, below=of t5] (t6)  {starred: bool = False};
+\node[row, below=of t6] (t7)  {repeat: Optional[str]};
+\node[row, below=of t7] (t8)  {auto\_priority: bool = True};
+\node[row, below=of t8] (t9)  {created\_at: str};
+\node[row, below=of t9] (t10) {archived\_at: Optional[str]};
+
+% --- Flashcard ---
+\node[header, right=1.5cm of th] (fh) {Flashcard};
+\node[row, below=of fh] (f1)  {id: int};
+\node[row, below=of f1] (f2)  {question: str};
+\node[row, below=of f2] (f3)  {answer: str};
+\node[row, below=of f3] (f4)  {easiness: float = 2.5};
+\node[row, below=of f4] (f5)  {interval: int = 0};
+\node[row, below=of f5] (f6)  {repetitions: int = 0};
+\node[row, below=of f6] (f7)  {next\_review: str};
+\node[row, below=of f7] (f8)  {created\_at: str};
+\node[row, below=of f8] (f9)  {last\_reviewed: Optional[str]};
+
+\end{tikzpicture}
+\caption{Datenmodell: \texttt{Todo} und \texttt{Flashcard} als Dataclasses}
+\label{fig:datenmodell}
+\end{figure}
+
+\subsection{Serialisierung und Deserialisierung}
+
+Beide Klassen implementieren die Methoden \texttt{from\_dict} und \texttt{to\_dict}
+für den nahtlosen Übergang zwischen Python-Objekten und JSON-Daten.
+\texttt{from\_dict} dient als alternativer Konstruktor (\texttt{@classmethod}) und
+verwendet \texttt{.get(key, default)} für alle optionalen Felder, damit auch ältere
+JSON-Einträge ohne neue Felder korrekt geladen werden können.
+
+\begin{lstlisting}[caption={Serialisierung der Flashcard-Klasse}]
+@dataclass
+class Flashcard:
+    id: int
+    question: str
+    answer: str
+    easiness: float = 2.5
+    interval: int = 0
+    repetitions: int = 0
+    next_review: str = field(
+        default_factory=lambda: datetime.now().isoformat())
+    created_at: str = field(
+        default_factory=lambda: datetime.now().isoformat())
+    last_reviewed: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'Flashcard':
+        return cls(
+            id=data['id'],
+            question=data['question'],
+            answer=data['answer'],
+            easiness=data.get('easiness', 2.5),
+            interval=data.get('interval', 0),
+            repetitions=data.get('repetitions', 0),
+            next_review=data.get('next_review',
+                                  datetime.now().isoformat()),
+            created_at=data.get('created_at',
+                                 datetime.now().isoformat()),
+            last_reviewed=data.get('last_reviewed'),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        # None-Felder werden weggelassen, um die JSON-Dateien schlank zu halten
+        return {k: v for k, v in asdict(self).items() if v is not None}
+\end{lstlisting}
+
+\subsection{ID-Vergabe}
+
+Frühere Implementierungen vergaben IDs nach dem Schema \texttt{len(liste) + 1}.
+Das führt zu Kollisionen, sobald Einträge gelöscht werden: Nach dem Löschen von
+Eintrag~5 aus einer Fünfer-Liste würde der nächste neue Eintrag erneut die ID~5
+erhalten. Die aktuelle Implementierung verhindert dies durch:
+
+\begin{lstlisting}[caption={Kollisionsfreie ID-Vergabe via max()}]
+next_id = max((todo.id for todo in todos), default=0) + 1
+\end{lstlisting}
+
+So wird immer das Maximum der vorhandenen IDs um eins erhöht – Lücken durch
+Löschungen spielen keine Rolle.

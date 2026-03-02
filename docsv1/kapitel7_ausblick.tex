@@ -1,0 +1,49 @@
+\section{Zusammenfassung und Ausblick}
+
+\subsection{Zusammenfassung}
+
+FocusForge demonstriert, wie mit Python und einer schlanken Bibliothek wie
+CustomTkinter eine vollwertige Desktop-Lernplattform realisiert werden kann.
+Die wichtigsten Designentscheidungen rückblickend:
+
+\begin{description}
+  \item[Drei-Schichten-Architektur] Die strikte Trennung zwischen Präsentation,
+    Logik und Datenhaltung macht einzelne Schichten austauschbar und erleichtert
+    das Testen der Kernlogik unabhängig von der UI.
+  \item[JSON als Persistenz] Keine externen Abhängigkeiten, menschenlesbare
+    Datendateien und einfache Portabilität auf andere Systeme.
+  \item[Dataclasses statt Dictionaries] Typsicherheit, automatisch generierte
+    \texttt{\_\_repr\_\_}-Methoden und klare Felddokumentation verbessern
+    Lesbarkeit und Wartbarkeit des Codes erheblich.
+  \item[SM-2 mit 1–4-Skala] Die Erweiterung des originalen SM-2 um minutenbasierte
+    Wiederholungen und das korrekte Remapping der Bewertungsskala machen den
+    Algorithmus für kurze Lernsessions praxistauglich.
+  \item[Callback-Architektur für den Timer] Die Entkopplung zwischen
+    \texttt{PomodoroTab} und \texttt{FocusForge} über einen Callback erlaubt es,
+    den Timer-Status beliebig im UI zu platzieren, ohne enge Kopplung.
+\end{description}
+
+\subsection{Mögliche Erweiterungen}
+
+\begin{itemize}
+  \item \textbf{Export / Import von Kartensets}: Flashcard-Decks als CSV oder
+    JSON exportieren und aus fremden Quellen importieren, um geteiltes Lernen
+    zu ermöglichen.
+  \item \textbf{Benachrichtigungen}: Systembereitstellungen für fällige
+    Lernkarten oder ablaufende Pomodoros, auch wenn die App im Hintergrund läuft.
+  \item \textbf{Erweiterte Statistiken}: Langzeittrends für den Lernfortschritt,
+    Retention-Rate pro Karte und eine Heatmap der Lernaktivität.
+  \item \textbf{Suche und Filterung}: Volltextsuche über Karteikarten und Aufgaben
+    sowie Filterung nach Tags oder Themenbereichen.
+  \item \textbf{Themes und Anpassbarkeit}: Neben dem Dark-Theme auch Light-Mode
+    und benutzerdefinierte Farbschemata; konfigurierbare Schriftgröße für
+    verschiedene Displaygrößen.
+  \item \textbf{Cloud-Synchronisation}: Optional verschlüsselte Synchronisation
+    der Datendateien über einen Cloud-Dienst, um auf mehreren Geräten denselben
+    Lernstand zu nutzen.
+\end{itemize}
+
+Die modulare Architektur von FocusForge ist auf diese Erweiterungen vorbereitet:
+Neue Tabs lassen sich als eigenständige Klassen hinzufügen, die \texttt{Storage}-
+Klasse kann um neue Entitäten ergänzt werden, und die Logikschicht bleibt von
+der UI-Implementierung unabhängig.

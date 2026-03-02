@@ -1,78 +1,90 @@
 [
   {
-    "id": 3,
-    "title": "sdfsdfsdfdfdd",
-    "priority": "Mittel",
-    "date": "2026-02-05",
-    "completed": true,
-    "created_at": "2026-02-05T11:20:03.832796",
-    "starred": true
+    "id": 1,
+    "title": "Klausur Skriptsprachen vorbereiten",
+    "priority": "Hoch",
+    "date": "2026-03-15",
+    "completed": false,
+    "starred": true,
+    "repeat": null,
+    "auto_priority": true,
+    "created_at": "2026-02-20T09:00:00.000000"
   },
   {
     "id": 2,
-    "title": "asdfsdfsdf",
+    "title": "Hausarbeit Informatik abgeben",
+    "priority": "Hoch",
+    "date": "2026-03-07",
+    "completed": false,
+    "starred": true,
+    "repeat": null,
+    "auto_priority": true,
+    "created_at": "2026-02-18T14:30:00.000000"
+  },
+  {
+    "id": 3,
+    "title": "Übungsblatt 4 lösen und hochladen",
     "priority": "Mittel",
-    "date": "2026-02-05",
-    "completed": true,
-    "created_at": "2026-02-05T11:20:01.694103",
-    "starred": true
+    "date": "2026-03-04",
+    "completed": false,
+    "starred": false,
+    "repeat": null,
+    "auto_priority": true,
+    "created_at": "2026-03-01T10:00:00.000000"
+  },
+  {
+    "id": 4,
+    "title": "Prüfungstermin Datenbanken anmelden",
+    "priority": "Hoch",
+    "date": "2026-03-05",
+    "completed": false,
+    "starred": false,
+    "repeat": null,
+    "auto_priority": false,
+    "created_at": "2026-02-28T08:15:00.000000"
   },
   {
     "id": 5,
-    "title": "asdfasdf",
+    "title": "Literatur für Seminararbeit recherchieren",
     "priority": "Mittel",
-    "date": "2026-02-05",
-    "completed": true,
-    "created_at": "2026-02-05T11:38:28.829246",
-    "starred": true
+    "date": "2026-03-10",
+    "completed": false,
+    "starred": false,
+    "repeat": null,
+    "auto_priority": true,
+    "created_at": "2026-02-25T16:00:00.000000"
   },
   {
     "id": 6,
-    "title": "asdf",
+    "title": "Gruppenmeeting: Aufgaben verteilen",
     "priority": "Mittel",
-    "date": "2026-02-05",
+    "date": "2026-03-09",
     "completed": false,
-    "created_at": "2026-02-05T11:38:29.665733",
-    "starred": false
-  },
-  {
-    "id": 10,
-    "title": "a",
-    "priority": "Hoch",
-    "date": "2026-02-05",
-    "completed": false,
-    "created_at": "2026-02-05T11:44:27.895230"
-  },
-  {
-    "id": 11,
-    "title": "b",
-    "priority": "Hoch",
-    "date": "2026-02-05",
-    "completed": false,
-    "created_at": "2026-02-05T11:44:30.016009"
+    "starred": false,
+    "repeat": "weekly",
+    "auto_priority": false,
+    "created_at": "2026-02-23T11:00:00.000000"
   },
   {
     "id": 7,
-    "title": "c",
-    "priority": "Hoch",
-    "date": "2026-02-05",
+    "title": "Buch \"Python Crashkurs\" zurückgeben",
+    "priority": "Niedrig",
+    "date": "2026-03-06",
     "completed": false,
-    "created_at": "2026-02-05T11:44:31.075817"
+    "starred": false,
+    "repeat": null,
+    "auto_priority": true,
+    "created_at": "2026-03-01T09:30:00.000000"
   },
   {
     "id": 8,
-    "title": "d",
+    "title": "Vokabeln Spanisch Kapitel 8 lernen",
     "priority": "Niedrig",
-    "date": "2026-02-05",
+    "date": "2026-03-20",
     "completed": false,
-    "created_at": "2026-02-05T11:44:35.419391"
-  },
-  {
-    "id": 9,
-    "title": "ddd",
-    "priority": "Hoch",
-    "date": "2026-02-05",
-    "completed": false,
-    "created_at": "2026-02-05T11:44:41.976802"
+    "starred": false,
+    "repeat": "weekly",
+    "auto_priority": true,
+    "created_at": "2026-02-22T20:00:00.000000"
   }
 ]

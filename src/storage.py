@@ -130,9 +130,9 @@ class Storage:
 
         return merged
 
-    # ------------------------------------------------------------------ #
-    # Settings                                                             #
-    # ------------------------------------------------------------------ #
+
+    # Settings
+
 
     def load_settings(self) -> Dict[str, Any]:
         """Lädt die App-Einstellungen aus der JSON-Datei.
@@ -158,9 +158,9 @@ class Storage:
         """
         self._save_json(SETTINGS_FILE, self._merge_settings(settings))
 
-    # ------------------------------------------------------------------ #
-    # ToDos                                                                #
-    # ------------------------------------------------------------------ #
+
+    # ToDos
+
 
     def load_todos(self) -> List[Todo]:
         """Lädt alle aktiven (nicht archivierten) Aufgaben.
@@ -237,9 +237,9 @@ class Storage:
         todos = [todo for todo in todos if todo.id != todo_id]
         self.save_todos(todos)
 
-    # ------------------------------------------------------------------ #
-    # Archiv                                                               #
-    # ------------------------------------------------------------------ #
+
+    # Archiv
+
 
     def load_archived_todos(self) -> List[Todo]:
         """Lädt alle archivierten Aufgaben.
@@ -314,9 +314,9 @@ class Storage:
         archived = [todo for todo in archived if todo.id != todo_id]
         self.save_archived_todos(archived)
 
-    # ------------------------------------------------------------------ #
-    # Flashcards                                                           #
-    # ------------------------------------------------------------------ #
+
+    # Flashcards
+
 
     def load_flashcards(self) -> List[Flashcard]:
         """Lädt alle Lernkarten inklusive ihrer SM-2-Parameter.
@@ -388,9 +388,9 @@ class Storage:
         flashcards = [card for card in flashcards if card.id != card_id]
         self.save_flashcards(flashcards)
 
-    # ------------------------------------------------------------------ #
-    # Pomodoro-Statistiken                                                 #
-    # ------------------------------------------------------------------ #
+
+    # Pomodoro-Statistiken
+
 
     def load_pomodoro_stats(self) -> List[Dict[str, Any]]:
         """Lädt alle gespeicherten Pomodoro-Einträge.

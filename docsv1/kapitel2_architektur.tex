@@ -1,0 +1,93 @@
+\section{Architektur und Anwendungsstruktur}
+
+FocusForge folgt einer klaren Drei-Schichten-Architektur: Eine Präsentationsschicht
+enthält alle UI-Klassen, eine Logikschicht kapselt den Datenzugriff und den
+Spaced-Repetition-Algorithmus, und eine Datenschicht hält die JSON-Dateien.
+Abbildung~\ref{fig:architektur} zeigt diesen Aufbau.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  layer/.style={
+    draw, rounded corners=4pt, fill=#1, minimum width=11cm, minimum height=1.1cm,
+    font=\small\bfseries, text=white
+  },
+  sublabel/.style={font=\small, text=black},
+  node distance=0pt
+]
+
+% Schicht 1: Präsentation
+\node[layer=blue!55] (ui) {Präsentationsschicht};
+\node[sublabel, below=2pt of ui] (ui_sub)
+  {\texttt{app.py (FocusForge)} \quad \texttt{todo\_tab.py} \quad
+   \texttt{pomodoro\_tab.py} \quad \texttt{flashcard\_tab.py}};
+
+% Schicht 2: Logik
+\node[layer=teal!60, below=1.6cm of ui] (logic) {Logikschicht};
+\node[sublabel, below=2pt of logic] (logic_sub)
+  {\texttt{storage.py (Storage)} \quad \texttt{spaced\_repetition.py (SpacedRepetition)}
+   \quad \texttt{constants.py}};
+
+% Schicht 3: Daten
+\node[layer=gray!60, below=1.6cm of logic] (data) {Datenpersistenz};
+\node[sublabel, below=2pt of data] (data_sub)
+  {\texttt{todos.json} \quad \texttt{todos\_archive.json} \quad
+   \texttt{flashcards.json} \quad \texttt{pomodoro\_stats.json} \quad
+   \texttt{settings.json}};
+
+% Pfeile
+\draw[-{Stealth}, thick, blue!40] (ui.south) -- (logic.north)
+  node[midway, right=4pt, font=\footnotesize, text=black] {lädt/speichert};
+\draw[-{Stealth}, thick, teal!50] (logic.south) -- (data.north)
+  node[midway, right=4pt, font=\footnotesize, text=black] {liest/schreibt JSON};
+
+\end{tikzpicture}
+\caption{Drei-Schichten-Architektur von FocusForge}
+\label{fig:architektur}
+\end{figure}
+
+\subsection{Das Hauptfenster als Orchestrator}
+
+Die Klasse \texttt{FocusForge} in \texttt{app.py} erbt von \texttt{ctk.CTK} und
+übernimmt drei Rollen: Fenster-Management, Tab-Navigation und Weiterleitung des
+Timer-Callbacks. Bei der Initialisierung wird zunächst eine \texttt{Storage}-Instanz
+erstellt und die persistierten Einstellungen werden geladen – unter anderem die
+zuletzt verwendete Fenstergröße.
+
+\begin{lstlisting}[caption={Initialisierung des Hauptfensters (app.py)}]
+class FocusForge(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.storage = Storage()
+        self.settings = self.storage.load_settings()
+        self.geometry(self.settings.get('window_geometry', "1000x700"))
+\end{lstlisting}
+
+\subsection{Lazy-Loading der Tabs}
+
+Die drei Tabs werden erst bei erstmaligem Aufruf instanziiert. Solange ein Tab
+noch nicht besucht wurde, ist das entsprechende Attribut \texttt{None}.
+Beim Wechsel zu einem bereits existierenden Tab wird dieser nur wieder eingeblendet
+und – wo nötig – die Ansicht aktualisiert. Dieses \emph{Lazy-Loading-Prinzip}
+hält die Startzeit der Anwendung kurz.
+
+\begin{lstlisting}[caption={Lazy-Loading am Beispiel des Flashcard-Tabs}]
+def show_flashcards(self):
+    self.hide_all_tabs()
+    if not self.flashcard_tab:
+        self.flashcard_tab = FlashcardTab(self.content_frame)
+        self.flashcard_tab.grid(row=0, column=0, sticky="nsew")
+    else:
+        self.flashcard_tab.grid(row=0, column=0, sticky="nsew")
+        self.flashcard_tab.show_overview()  # Statistiken aktualisieren
+\end{lstlisting}
+
+\subsection{Der schwebende Timer}
+
+Während ein Pomodoro läuft, zeigt die Seitenleiste einen kompakten Floating Timer,
+der unabhängig vom aktiven Tab sichtbar bleibt. Die Kommunikation zwischen
+\texttt{PomodoroTab} und \texttt{FocusForge} läuft über einen Callback:
+Der Tab ruft bei jedem Tick \texttt{on\_timer\_update(event, time\_str, ...)} auf,
+das Hauptfenster aktualisiert daraufhin das Widget in der Seitenleiste. Diese
+Entkopplung erlaubt es, den Timer-Status an beliebigen Stellen der Anwendung
+darzustellen, ohne dass der Pomodoro-Tab davon wissen muss.

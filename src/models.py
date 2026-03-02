@@ -52,7 +52,7 @@ class Todo:
 
     def to_dict(self) -> Dict[str, Any]:
         """Konvertiert das Todo-Objekt in ein Dictionary (None-Felder werden weggelassen)"""
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        return {field_name: field_value for field_name, field_value in asdict(self).items() if field_value is not None}
 
 
 @dataclass
@@ -97,4 +97,4 @@ class Flashcard:
 
     def to_dict(self) -> Dict[str, Any]:
         """Konvertiert das Flashcard-Objekt in ein Dictionary (None-Felder werden weggelassen)"""
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        return {field_name: field_value for field_name, field_value in asdict(self).items() if field_value is not None}

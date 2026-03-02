@@ -1,0 +1,185 @@
+\section{Datenmodell}
+
+Alle persistenten Entitäten sind als Python-\texttt{dataclass} in \texttt{src/models.py}
+definiert. Der Einsatz von Dataclasses bringt gegenüber rohen Dictionaries drei
+Vorteile: Typsicherheit zur Entwicklungszeit, IDE-Autovervollständigung und klar
+dokumentierte Felder im Quellcode.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  field/.style={font=\ttfamily\small},
+  header/.style={font=\bfseries\small, fill=blue!18, draw=blue!40,
+                 minimum width=5.2cm, minimum height=0.6cm},
+  row/.style={font=\ttfamily\footnotesize, draw=gray!30,
+              minimum width=5.2cm, minimum height=0.5cm},
+  node distance=0pt
+]
+
+% --- Todo ---
+\node[header] (th) {Todo};
+\node[row, below=of th] (t1)  {id: int};
+\node[row, below=of t1] (t2)  {title: str};
+\node[row, below=of t2] (t3)  {priority: str};
+\node[row, below=of t3] (t4)  {date: str};
+\node[row, below=of t4] (t5)  {completed: bool = False};
+\node[row, below=of t5] (t6)  {starred: bool = False};
+\node[row, below=of t6] (t7)  {repeat: Optional[str]};
+\node[row, below=of t7] (t8)  {auto\_priority: bool = True};
+\node[row, below=of t8] (t9)  {created\_at: str};
+\node[row, below=of t9] (t10) {archived\_at: Optional[str]};
+
+% --- Flashcard ---
+\node[header, right=1.5cm of th] (fh) {Flashcard};
+\node[row, below=of fh] (f1)  {id: int};
+\node[row, below=of f1] (f2)  {question: str};
+\node[row, below=of f2] (f3)  {answer: str};
+\node[row, below=of f3] (f4)  {easiness: float = 2.5};
+\node[row, below=of f4] (f5)  {interval: int = 0};
+\node[row, below=of f5] (f6)  {repetitions: int = 0};
+\node[row, below=of f6] (f7)  {next\_review: str};
+\node[row, below=of f7] (f8)  {created\_at: str};
+\node[row, below=of f8] (f9)  {last\_reviewed: Optional[str]};
+
+\end{tikzpicture}
+\caption{Datenmodell: \texttt{Todo} und \texttt{Flashcard} als Dataclasses}
+\label{fig:datenmodell}
+\end{figure}
+
+\subsection{Serialisierung und Deserialisierung}
+
+Beide Klassen implementieren die Methoden \texttt{from\_dict} und \texttt{to\_dict}
+für den nahtlosen Übergang zwischen Python-Objekten und JSON-Daten.
+\texttt{from\_dict} dient als alternativer Konstruktor (\texttt{@classmethod}) und
+verwendet \texttt{.get(key, default)} für alle optionalen Felder, damit auch ältere
+JSON-Einträge ohne neue Felder korrekt geladen werden können.
+
+\begin{lstlisting}[caption={Serialisierung der Flashcard-Klasse}]
+@dataclass
+class Flashcard:
+    id: int
+    question: str
+    answer: str
+    easiness: float = 2.5
+    interval: int = 0
+    repetitions: int = 0
+    next_review: str = field(
+        default_factory=lambda: datetime.now().isoformat())
+    created_at: str = field(
+        default_factory=lambda: datetime.now().isoformat())
+    last_reviewed: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'Flashcard':
+        return cls(
+            id=data['id'],
+            question=data['question'],
+            answer=data['answer'],
+            easiness=data.get('easiness', 2.5),
+            interval=data.get('interval', 0),
+            repetitions=data.get('repetitions', 0),
+            next_review=data.get('next_review',
+                                  datetime.now().isoformat()),
+            created_at=data.get('created_at',
+                                 datetime.now().isoformat()),
+            last_reviewed=data.get('last_reviewed'),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        # None-Felder werden weggelassen, um die JSON-Dateien schlank zu halten
+        return {field_name: field_value
+                for field_name, field_value in asdict(self).items()
+                if field_value is not None}
+\end{lstlisting}
+
+\subsection{ID-Vergabe}
+
+Neue Einträge erhalten als ID den Maximalwert aller vorhandenen IDs plus eins.
+So können auch nach dem Löschen von Einträgen keine Kollisionen entstehen.
+Der \texttt{default=0}-Parameter stellt sicher, dass die erste Karte einer noch
+leeren Liste die ID~1 erhält.
+
+\begin{lstlisting}[caption={ID-Vergabe via max()}]
+next_id = max((todo.id for todo in todos), default=0) + 1
+\end{lstlisting}
+
+\subsection{Die Storage-Klasse als Datenschicht}
+
+Die Klasse \texttt{Storage} in \texttt{src/storage.py} kapselt alle Lese- und
+Schreiboperationen auf die JSON-Dateien. UI-Schichten greifen niemals direkt auf
+das Dateisystem zu – sie rufen ausschließlich \texttt{Storage}-Methoden auf.
+Die Datenschicht ist damit vollständig von der Präsentation entkoppelt und könnte
+– etwa für Tests oder eine zukünftige Datenbankanbindung – ausgetauscht werden,
+ohne die Tab-Klassen anzufassen.
+
+\subsubsection*{Initialisierung}
+
+Der Konstruktor erstellt beim ersten App-Start das \texttt{data/}-Verzeichnis
+und legt alle fehlenden JSON-Dateien automatisch an:
+
+\begin{lstlisting}[caption={Storage-Initialisierung sichert die Datenbasis}]
+def __init__(self):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    self._init_files()
+\end{lstlisting}
+
+\subsubsection*{Fehlertoleranz beim Laden, Strenge beim Speichern}
+
+\texttt{\_load\_json} fängt \texttt{FileNotFoundError} und
+\texttt{json.JSONDecodeError} ab und gibt stattdessen eine leere Liste zurück.
+Die Anwendung startet damit auch dann korrekt, wenn eine Datendatei fehlt oder
+manuell beschädigt wurde (\emph{graceful degradation}). Schreibfehler hingegen
+werden als \texttt{RuntimeError} weitergereicht – verlorene Daten sind kritischer
+als ein kontrollierter Absturz:
+
+\begin{lstlisting}[caption={Asymmetrische Fehlerbehandlung: tolerant beim Lesen, strikt beim Schreiben}]
+def _load_json(self, filepath: str) -> Any:
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+def _save_json(self, filepath: str, data: Any):
+    try:
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        raise RuntimeError(f"Fehler beim Speichern: {e}") from e
+\end{lstlisting}
+
+\subsubsection*{API-Übersicht}
+
+Für jede Entität stellt \texttt{Storage} eine einheitliche Schnittstelle bereit:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Entität & Lesemethoden & Schreibmethoden \\
+\midrule
+Todos (aktiv)  & \texttt{load\_todos}            & \texttt{add\_todo}, \texttt{update\_todo}, \texttt{delete\_todo} \\
+Archiv         & \texttt{load\_archived\_todos}  & \texttt{archive\_todo}, \texttt{restore\_todo}, \texttt{delete\_archived\_todo} \\
+Flashcards     & \texttt{load\_flashcards}       & \texttt{add\_flashcard}, \texttt{update\_flashcard}, \texttt{delete\_flashcard} \\
+Statistik      & \texttt{get\_pomodoros\_for\_period}, \texttt{get\_pomodoro\_streak} & \texttt{add\_pomodoro\_stat} \\
+Settings       & \texttt{load\_settings}         & \texttt{save\_settings} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsubsection*{Settings-Merge und Sanity-Check}
+
+\texttt{\_merge\_settings} legt beim Laden die Standardwerte als Basis an und
+überschreibt sie mit den gespeicherten Nutzerwerten. So bleiben persönliche
+Einstellungen auch dann erhalten, wenn eine neue App-Version zusätzliche
+Schlüssel in \texttt{SETTINGS\_DEFAULTS} einführt. Pomodoro-Zeitwerte werden
+zusätzlich auf mindestens eine Minute geklemmt, damit von Hand editierte oder
+ungültige Werte nicht zu einem kaputten Timer führen:
+
+\begin{lstlisting}[caption={Sanity-Check für Pomodoro-Zeitwerte in \_merge\_settings}]
+for key in ('focus', 'short_break', 'long_break'):
+    try:
+        value = int(merged['pomodoro_minutes'].get(key, ...))
+    except (TypeError, ValueError):
+        value = pomodoro_defaults[key]
+    merged['pomodoro_minutes'][key] = max(1, value)
+\end{lstlisting}

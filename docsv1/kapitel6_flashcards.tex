@@ -1,0 +1,183 @@
+\section{Das Flashcard-Modul und der SM-2-Algorithmus}
+
+\subsection{Grundprinzip des Spaced Repetition}
+
+Spaced Repetition basiert auf der Erkenntnis, dass eine Information kurz vor dem
+Vergessen wiederholt werden sollte. Je öfter eine Karte erfolgreich erinnert wurde,
+desto länger kann das Intervall bis zur nächsten Wiederholung sein – andernfalls
+wird das Intervall verkürzt. Der SM-2-Algorithmus (SuperMemo 2, Piotr Wozniak 1987)
+formalisiert dieses Prinzip mit drei Zustandsvariablen pro Karte:
+
+\begin{itemize}
+  \item \textbf{easiness} (EF): Leichtigkeitsfaktor, Startwert 2,5; Minimum 1,3.
+        Steigt bei guten Bewertungen, sinkt bei schlechten.
+  \item \textbf{interval}: Aktuelles Wiederholungsintervall in Tagen.
+  \item \textbf{repetitions}: Anzahl erfolgreicher Bewertungen in Folge.
+        Bei einem Fehler wird dieser Wert zurückgesetzt.
+\end{itemize}
+
+\subsection{Die vier Bewertungsstufen}
+
+FocusForge nutzt eine 1–4-Skala, die auf die originale SM-2-Skala (0–5) remappt
+wird, damit die Formel korrekt funktioniert:
+
+\begin{center}
+\begin{tabular}{cllr}
+\toprule
+Taste & Bezeichnung & Bedeutung & Remapping \\
+\midrule
+1 & Again & Karte komplett vergessen & $q = 1$ \\
+2 & Hard  & Mit Mühe erinnert        & $q = 2$ \\
+3 & Good  & Korrekt erinnert         & $q = 4$ \\
+4 & Easy  & Mühelos erinnert         & $q = 5$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Berechnung des Easiness-Faktors}
+
+Die SM-2-Formel passt den Leichtigkeitsfaktor nach jeder Bewertung an:
+
+\begin{equation}
+  EF' = \max\!\bigl(1{,}3;\; EF + 0{,}1 - (5 - q)\cdot\bigl(0{,}08 + (5 - q)\cdot 0{,}02\bigr)\bigr)
+  \label{eq:sm2}
+\end{equation}
+
+Dabei ist $q$ der auf 0–5 remappte Qualitätswert.
+Tabelle~\ref{tab:ef} zeigt die resultierenden EF-Änderungen für einen Startwert von 2,5:
+
+\begin{center}
+\begin{tabular}{clrr}
+\toprule
+Bewertung & Remapping $q$ & $\Delta EF$ & neuer EF \\
+\midrule
+Again (1) & 1 & $-0{,}32$ & 2,18 \\
+Hard  (2) & 2 & $-0{,}14$ & 2,36 \\
+Good  (3) & 4 & $+0{,}10$ & 2,60 \\
+Easy  (4) & 5 & $+0{,}10$ & 2,60 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{EF-Änderungen bei Startwert 2,5}
+\label{tab:ef}
+\end{center}
+
+\textit{Hinweis:} Ohne das Remapping ($q = 3$ für Good, $q = 4$ für Easy auf der
+Original-1–4-Skala) könnte der EF niemals steigen – der maximale Wert aus
+Formel~\eqref{eq:sm2} wäre für $q=4$ genau $+0$. Das Remapping auf $q=5$ für
+Easy ist daher essentiell für ein korrektes Algorithmusverhalten.
+
+\subsection{Intervallberechnung und Ablaufdiagramm}
+
+Abbildung~\ref{fig:sm2} zeigt die vollständige Entscheidungslogik für die
+Intervallberechnung:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  ->,
+  >=Stealth,
+  node distance=0.55cm and 1.8cm,
+  decision/.style={diamond, draw, fill=yellow!20, aspect=2.2,
+                   font=\footnotesize, inner sep=2pt},
+  action/.style={rectangle, draw, rounded corners=3pt, fill=blue!10,
+                 font=\footnotesize, minimum width=3.2cm, text width=3cm,
+                 align=center, inner sep=4pt},
+  term/.style={rectangle, draw, rounded corners=6pt, fill=gray!15,
+               font=\footnotesize\bfseries, minimum width=3.4cm, align=center}
+]
+
+% Start
+\node[term] (start) {Bewertung (1–4)};
+
+% EF-Update
+\node[action, below=0.8cm of start] (ef)
+  {EF-Update\\(Formel~\ref{eq:sm2})};
+
+% Qualität < 3?
+\node[decision, below=0.7cm of ef] (q3) {quality $<$ 3?};
+
+% Ja-Zweig (Again/Hard)
+\node[decision, below left=1.0cm and 2.2cm of q3] (q1) {quality $=$ 1?};
+\node[action, below=0.7cm of q1] (again)
+  {Reset:\\repetitions $= 0$\\interval $= 0$};
+\node[action, right=0.6cm of again] (hard)
+  {Streak $-1$\\interval $\times 0{,}7$};
+
+% Nein-Zweig (Good/Easy)
+\node[decision, below right=1.0cm and 2.2cm of q3] (q4) {quality $=$ 4?};
+\node[action, below=0.7cm of q4] (easy)
+  {Easy-Intervalle:\\0$\to$2, 1$\to$8,\\sonst $\times$EF$\times$1,3};
+\node[action, left=0.6cm of easy] (good)
+  {Good-Intervalle:\\0$\to$1, 1$\to$6,\\sonst $\times$EF};
+
+% next_review
+\node[decision, below=3.5cm of q3] (min) {quality $<$ 3?};
+\node[action, below left=0.7cm and 1.6cm of min] (minaction)
+  {next\_review\\$+$ 5 / 10 min};
+\node[action, below right=0.7cm and 1.6cm of min] (dayaction)
+  {next\_review\\$+$ interval Tage};
+
+% Verbindungen
+\draw (start) -- (ef);
+\draw (ef) -- (q3);
+\draw (q3) -- node[above left, font=\footnotesize]{Ja} (q1);
+\draw (q3) -- node[above right, font=\footnotesize]{Nein} (q4);
+\draw (q1) -- node[left, font=\footnotesize]{Ja} (again);
+\draw (q1) -- node[right, font=\footnotesize]{Nein} (hard);
+\draw (q4) -- node[right, font=\footnotesize]{Ja} (easy);
+\draw (q4) -- node[left, font=\footnotesize]{Nein} (good);
+
+% Alle Zweige -> min
+\draw (again.south) |- (min);
+\draw (hard.south)  |- (min);
+\draw (good.south)  |- (min);
+\draw (easy.south)  |- (min);
+
+\draw (min) -- node[above left, font=\footnotesize]{Ja} (minaction);
+\draw (min) -- node[above right, font=\footnotesize]{Nein} (dayaction);
+
+\end{tikzpicture}
+\caption{Ablaufdiagramm des SM-2-Algorithmus in FocusForge}
+\label{fig:sm2}
+\end{figure}
+
+\subsection{Minutenbasierte Wiederholungen}
+
+Eine Erweiterung gegenüber dem ursprünglichen SM-2 sind minutenbasierte
+Wiederholungen für schwierige Karten: \emph{Again} führt nach 5 Minuten zur
+erneuten Anzeige, \emph{Hard} nach 10 Minuten. Damit ermöglicht FocusForge
+intensives Drilling problematischer Inhalte innerhalb einer einzelnen Lernsession.
+
+\begin{lstlisting}[caption={Minutenbasierte Wiederholung bei Fehlern}]
+if quality < 3:
+    minutes = 5 if quality == 1 else 10
+    next_review = (datetime.now() +
+                   timedelta(minutes=minutes)).isoformat()
+else:
+    next_review = (datetime.now() +
+                   timedelta(days=interval)).isoformat()
+\end{lstlisting}
+
+\subsection{Lernfluss und Transparenz}
+
+Im Lernmodus zeigen die Bewertungsbuttons das voraussichtliche nächste Intervall –
+noch bevor der Nutzer wählt. Die Vorausberechnung erfolgt ohne Modifikation der
+Karte, sodass der Nutzer ehrlich einschätzen kann, ob er sich die Karte wirklich
+sicher merken konnte. Das Dashboard der Übersichtsseite kategorisiert alle Karten
+nach Lernfortschritt:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Kategorie & Kriterium \\
+\midrule
+Neu         & \texttt{repetitions == 0} \\
+In Bearbeitung & \texttt{1 <= repetitions < 3} \\
+Gemeistert  & \texttt{repetitions >= 3} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Täglich neue Karten werden auf ein konfigurierbares Limit begrenzt
+(\texttt{flashcards\_new\_per\_day}, Standard: 10), um eine Überlastung
+durch zu viele gleichzeitig eingeführte Inhalte zu verhindern.

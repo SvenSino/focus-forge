@@ -1,0 +1,71 @@
+\section{Das ToDo-Modul}
+
+\subsection{Aufgabenverwaltung und Priorisierung}
+
+Der \texttt{TodoTab} implementiert eine zweispaltiges Konzept: Eine kompakte
+Eingabeleiste am oberen Rand ermöglicht das schnelle Erfassen neuer Aufgaben,
+der Hauptbereich darunter zeigt die sortierte Aufgabenliste.
+
+Jede Aufgabe besitzt eine von drei Prioritätsstufen (\emph{Niedrig}, \emph{Mittel},
+\emph{Hoch}) sowie ein Fälligkeitsdatum. Die \emph{Auto-Priorität}-Option erhöht
+die angezeigte Priorität automatisch, sobald das Fälligkeitsdatum näher rückt
+(weniger als 2 Tage verbleibend $\Rightarrow$ mindestens ``Mittel''; heute fällig
+$\Rightarrow$ ``Hoch''), ohne den gespeicherten Wert zu verändern.
+
+\begin{lstlisting}[caption={Auto-Priorität: Fälligkeitsdatum bestimmt effektive Priorität}]
+def _get_effective_priority(self, todo: Todo) -> str:
+    """Berechnet die angezeigte Priorität unter Berücksichtigung des Datums."""
+    if not todo.auto_priority:
+        return todo.priority
+    try:
+        due = datetime.strptime(todo.date, '%Y-%m-%d').date()
+        today = datetime.now().date()
+        days_left = (due - today).days
+        if days_left <= 0:
+            return 'Hoch'
+        if days_left <= 2 and todo.priority == 'Niedrig':
+            return 'Mittel'
+    except ValueError:
+        pass
+    return todo.priority
+\end{lstlisting}
+
+\subsection{Stern-Markierung}
+
+Die Stern-Funktion (\emph{Starred}) hebt bis zu drei Aufgaben besonders hervor –
+sie erscheinen in einem eigenen Bereich mit goldener Kennzeichnung oberhalb der
+normalen Liste. Die Begrenzung auf drei Sterne ist bewusst: Sie zwingt den Nutzer
+dazu, nur die wirklich wichtigsten Aufgaben zu markieren und verhindert, dass die
+Funktion an Bedeutung verliert.
+
+Innerhalb beider Gruppen wird primär nach Datum und sekundär nach Priorität sortiert:
+
+\begin{lstlisting}[caption={Sortierung der Aufgabenliste}]
+priority_order = {'Hoch': 0, 'Mittel': 1, 'Niedrig': 2}
+
+starred = [todo for todo in todos if todo.starred]
+normal  = [todo for todo in todos if not todo.starred]
+
+starred.sort(key=lambda todo: (
+    todo.date,
+    priority_order.get(self._get_effective_priority(todo), 3)
+))
+\end{lstlisting}
+
+\subsection{Archiv}
+
+Erledigte Aufgaben werden nicht gelöscht, sondern archiviert. Dabei wird
+\texttt{archived\_at} auf den aktuellen Zeitstempel gesetzt und das Todo von
+\texttt{todos.json} nach \texttt{todos\_archive.json} verschoben. Eine
+Wiederherstellung ist jederzeit möglich: \texttt{restore\_todo} löscht
+\texttt{archived\_at}, setzt \texttt{completed = False} und verschiebt das
+Objekt zurück in die aktive Liste. Soll ein Eintrag dauerhaft entfernt werden,
+steht \texttt{delete\_archived\_todo} zur Verfügung – diese Operation ist nicht
+umkehrbar und hinterlässt keinen Eintrag in der Archivdatei.
+
+\subsection{Wiederkehrende Aufgaben}
+
+Aufgaben mit \texttt{repeat = 'daily'} oder \texttt{repeat = 'weekly'} werden beim
+Archivieren nicht nur ins Archiv verschoben, sondern gleichzeitig als neue
+Aufgabe mit dem nächsten Fälligkeitsdatum angelegt. So bleibt die Wiederholung
+im Rhythmus, ohne dass der Nutzer manuell eingreifen muss.
