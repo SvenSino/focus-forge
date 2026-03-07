@@ -1,0 +1,190 @@
+\section{Das Flashcard-Modul und der SM-2-Algorithmus}
+
+\subsection{Grundprinzip des Spaced Repetition}
+
+Spaced Repetition basiert auf der Erkenntnis, dass Informationen kurz vor dem
+Vergessen wiederholt werden sollten. Je öfter eine Karte erfolgreich beantwortet
+wurde, desto länger kann die Pause bis zur nächsten Wiederholung sein. Wer eine
+Karte kaum erinnert, sieht sie hingegen schon bald wieder. Dieses Prinzip
+maximiert die Lerneffizienz. Statt alle Karten gleichmäßig zu üben, konzentriert
+sich die Lernzeit auf das, was tatsächlich noch nicht sitzt.
+
+Der SM-2-Algorithmus\footcite{wozniak1990} formalisiert dieses Prinzip
+mit drei Zustandsvariablen pro Karte. Der \texttt{easiness}-Faktor (Startwert~2,5,
+Minimum~1,3) beschreibt, wie leicht sich die Karte einprägen lässt, und passt sich
+dynamisch an die Bewertungen an. Gute Bewertungen erhöhen ihn, schlechte senken ihn.
+Die Variable \texttt{interval} gibt die Anzahl Tage bis zur nächsten Wiederholung an. Der
+\texttt{repetitions} Wert zählt die erfolgreichen Bewertungen in Folge. Ein Fehler setzt
+diesen Zähler zurück und verkürzt das Intervall erheblich.
+
+\subsection{Die vier Bewertungsstufen}
+
+FocusForge nutzt eine 1–4-Skala, die auf die originale SM-2-Skala (0–5) remappt
+wird, damit die Formel korrekt funktioniert:
+
+\begin{center}
+\begin{tabular}{cllr}
+\toprule
+Taste & Bezeichnung & Bedeutung & Remapping \\
+\midrule
+1 & Again & Karte komplett vergessen & $q = 1$ \\
+2 & Hard  & Mit Mühe erinnert        & $q = 2$ \\
+3 & Good  & Korrekt erinnert         & $q = 4$ \\
+4 & Easy  & Mühelos erinnert         & $q = 5$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Berechnung des Easiness-Faktors}
+
+Die SM-2-Formel passt den Leichtigkeitsfaktor nach jeder Bewertung an:
+
+\begin{equation}
+  EF' = \max\!\bigl(1{,}3;\; EF + 0{,}1 - (5 - q)\cdot\bigl(0{,}08 + (5 - q)\cdot 0{,}02\bigr)\bigr)
+  \label{eq:sm2}
+\end{equation}
+
+Dabei ist $q$ der auf 0–5 remappte Qualitätswert. Das Remapping ist essentiell:
+Ohne es könnte der EF bei einer 1–4-Skala niemals steigen, weil der Maximalwert
+der Formel für $q = 4$ genau $+0$ ergibt. Erst mit $q = 5$ für \emph{Easy} erhöht
+sich der EF tatsächlich und belohnt sicheres Wissen mit längeren Intervallen.
+
+\subsection{Intervallberechnung}
+
+Bewertet der Nutzer eine Karte mit \emph{Again} oder \emph{Hard}, gilt sie als
+nicht erfolgreich erinnert: Bei \emph{Again} werden sowohl \texttt{repetitions}
+als auch \texttt{interval} auf null gesetzt, bei \emph{Hard} wird die Streak um
+eins reduziert und das Intervall auf 70~\% verkürzt. Die nächste Wiederholung
+erfolgt in beiden Fällen noch innerhalb der aktuellen Session, nach 5~Minuten
+(\emph{Again}) bzw. 10~Minuten (\emph{Hard}).
+
+Bei \emph{Good} oder \emph{Easy} wächst das Intervall stufenweise. Die ersten
+beiden Wiederholungen folgen festen Werten. Bei \emph{Good} erscheint die Karte
+morgen (1~Tag) und dann in 6~Tagen, bei \emph{Easy} übermorgen (2~Tage) und dann
+in 8~Tagen. Ab der dritten erfolgreichen Wiederholung multipliziert sich das
+Intervall mit dem Easiness-Faktor, bei \emph{Easy} zusätzlich mit dem Faktor~1,3,
+was zu aggressiv wachsenden Abständen für gut beherrschte Karten führt.
+
+\begin{lstlisting}[caption={Intervallberechnung nach Qualitätsstufen (Auszug)}]
+if quality < 3:  # Again oder Hard
+    if quality == 1:
+        repetitions = 0
+        interval = 0
+    else:
+        repetitions = max(0, repetitions - 1)
+        interval = max(0, round(interval * 0.7))
+else:
+    if quality == 4:  # Easy
+        if repetitions == 0:
+            interval = 2
+        elif repetitions == 1:
+            interval = 8
+        else:
+            interval = round(interval * easiness * 1.3)
+    else:  # Good
+        if repetitions == 0:
+            interval = 1
+        elif repetitions == 1:
+            interval = 6
+        else:
+            interval = round(interval * easiness)
+    repetitions += 1
+\end{lstlisting}
+
+\subsection{Die vier Ansichten des FlashcardTab}
+
+Der \texttt{FlashcardTab} wechselt zur Laufzeit zwischen vier klar abgegrenzten
+Ansichten. Die aktive Ansicht wird in der Variable \texttt{self.mode} als String gespeichert.
+Bei jedem Wechsel wird der \texttt{content\_frame} vollständig geleert und neu
+aufgebaut.
+
+Die \textbf{Übersicht} ist die Startansicht und zeigt das
+Lernfortschritts-Dashboard mit Gesamtanzahl, heute fälligen und neuen Karten
+sowie der Verteilung nach Kategorien. Von hier aus gelangt man über drei Buttons
+in den Lernmodus, direkt zum Erstellformular oder in die Kartenverwaltung.
+
+Im \textbf{Lernmodus} wird die erste fällige Karte angezeigt.
+Zunächst ist nur die Frage sichtbar. Nach einem Klick auf ``Antwort zeigen''
+wird die Antwort eingeblendet und die vier Bewertungsbuttons werden aktiviert.
+Nach jeder Bewertung lädt der Tab automatisch die nächste fällige Karte. Sind
+keine weiteren Karten fällig, erscheint eine Abschlussmeldung und der Tab kehrt
+zur Übersicht zurück.
+
+Die \textbf{Kartenverwaltung} listet alle vorhandenen Karten
+mit Suchfeld und Sortieroption auf. Jeder Eintrag bietet Buttons zum Bearbeiten
+und Löschen.
+
+Das \textbf{Kartenformular} dient sowohl zum Erstellen neuer als
+auch zum Bearbeiten bestehender Karten, je nach Einstiegspunkt. Über den
+Button~``Neue Karte'' in der Übersicht wird das Formular leer geöffnet
+(\texttt{editing\_card\_id = None}). Über ``Bearbeiten'' in der Kartenverwaltung
+wird es mit den Inhalten der gewählten Karte vorausgefüllt
+(\texttt{editing\_card\_id = card.id}). Beide Wege landen im selben
+\texttt{\_show\_card\_form()}-Aufruf. Beim Speichern entscheidet das Attribut,
+ob eine neue Karte angelegt oder eine bestehende aktualisiert wird.
+Auch der ``Abbrechen''-Button reagiert kontextsensitiv, beim Erstellen kehrt er
+zur Übersicht zurück, beim Bearbeiten zur Kartenverwaltung.
+
+\subsection{Lernfluss und Transparenz}
+
+Im Lernmodus zeigen die Bewertungsbuttons das voraussichtliche nächste Intervall,
+noch bevor der Nutzer wählt. Die Vorausberechnung erfolgt ohne Modifikation der
+Karte, sodass der Nutzer ehrlich einschätzen kann, ob er sich die Karte wirklich
+sicher gemerkt hat. Das Dashboard kategorisiert alle Karten nach Lernfortschritt:
+Neu (\texttt{repetitions\,==\,0}), In~Bearbeitung (\texttt{1\,<=\,repetitions\,<\,3})
+und Gemeistert (\texttt{repetitions\,>=\,3}). Täglich neue Karten sind auf ein
+konfigurierbares Limit begrenzt, um eine Überlastung durch zu viele gleichzeitig
+eingeführte Inhalte zu verhindern.
+
+\subsection{Reihenfolge fälliger Karten}
+
+Die Methode \texttt{get\_due\_cards} gibt fällige Karten nicht in ihrer Speicherreihenfolge
+zurück, sondern mischt sie bewusst per \texttt{random.shuffle}. Ohne diese
+Maßnahme würde der Nutzer Karten immer in derselben Reihenfolge sehen und
+unbewusst die Abfolge statt des Inhalts lernen:
+
+\begin{lstlisting}[caption={Fällige Karten werden vor der Rückgabe gemischt}]
+due_cards = [card for card in flashcards
+             if datetime.fromisoformat(card.next_review) <= now]
+random.shuffle(due_cards)
+return due_cards
+\end{lstlisting}
+
+\subsection{Tageslimit für neue Karten}
+
+Durch die Funktion\texttt{get\_new\_cards\_for\_today} wird begrenzt, wie viele noch nie gelernte Karten
+pro Tag eingeführt werden. Entscheidend ist dabei die Unterscheidung zwischen
+\emph{angelegten} und \emph{bewerteten} Karten. Nur eine tatsächliche Bewertung
+gilt als Lernschritt und verbraucht einen Platz im Tageslimit. Eine Karte, die
+heute erstellt, aber noch nicht bewertet wurde, zählt nicht.
+
+\begin{lstlisting}[caption={Tageslimit: nur erstmals bewertete Karten zählen}]
+today = datetime.now().strftime('%Y-%m-%d')
+already_introduced = len([
+    card for card in flashcards
+    if card.created_at[:10] == today and card.last_reviewed
+])
+remaining = max(0, limit - already_introduced)
+\end{lstlisting}
+
+Diese Unterscheidung verhindert, dass das Tageslimit durch bloßes Anlegen neuer
+Karten aufgebraucht wird. Neue, noch unbewertete Karten werden anschließend
+zufällig gemischt und auf \texttt{remaining} Stück begrenzt zurückgegeben.
+
+\subsection{Tagesfortschritt im Dashboard}
+
+Mithilfe der \texttt{get\_reviewed\_today\_count} Methode werden alle Karten gezählt, bei denen
+\texttt{last\_reviewed} auf den heutigen Tag verweist, und liefert so den Wert
+für \emph{Heute gelernt} im Übersichts-Dashboard:
+
+\begin{lstlisting}[caption={Zählen der heute bewerteten Karten}]
+today = datetime.now().strftime('%Y-%m-%d')
+count = 0
+for card in flashcards:
+    if card.last_reviewed and card.last_reviewed[:10] == today:
+        count += 1
+return count
+\end{lstlisting}
+
+Das Abschneiden auf die ersten zehn Zeichen (\texttt{[:10]}) des
+ISO-Zeitstempels extrahiert das Datum ohne aufwändige Deserialisierung. 

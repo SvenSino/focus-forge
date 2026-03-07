@@ -1,0 +1,104 @@
+\section{Das ToDo-Modul}
+
+\subsection{Aufgabenverwaltung und Priorisierung}
+
+Der \texttt{TodoTab} implementiert eine zweispaltiges Konzept. Eine kompakte
+Eingabeleiste am oberen Rand ermöglicht das schnelle Erfassen neuer Aufgaben,
+der Hauptbereich darunter zeigt die sortierte Aufgabenliste.
+
+Jede Aufgabe besitzt eine von drei Prioritätsstufen (\emph{Niedrig}, \emph{Mittel},
+\emph{Hoch}) sowie ein Fälligkeitsdatum. Die \emph{Auto-Priorität}-Option erhöht
+die angezeigte Priorität automatisch, sobald das Fälligkeitsdatum näher rückt
+(weniger als 2 Tage verbleibend $\Rightarrow$ mindestens ``Mittel''; heute fällig
+$\Rightarrow$ ``Hoch''), ohne den gespeicherten Wert zu verändern.
+
+\begin{lstlisting}[caption={Auto-Priorität: Fälligkeitsdatum bestimmt effektive Priorität}]
+def _get_effective_priority(self, todo):
+    if not todo.auto_priority or todo.completed:
+        return todo.priority
+    try:
+        due_date = datetime.strptime(todo.date, "%Y-%m-%d").date()
+    except ValueError:
+        return todo.priority
+    today = datetime.now().date()
+    days = (due_date - today).days
+    if days <= 0:
+        return 'Hoch'
+    if days <= 3:
+        return 'Mittel'
+    return 'Niedrig'
+\end{lstlisting}
+
+\subsection{Stern-Markierung}
+
+Die Stern-Funktion (\emph{Starred}) hebt bis zu drei Aufgaben besonders hervor.
+Sie erscheinen in einem eigenen Bereich mit goldener Kennzeichnung oberhalb der
+normalen Liste. Die Begrenzung auf drei Sterne ist bewusst, sie zwingt den Nutzer
+dazu, nur die wirklich wichtigsten Aufgaben zu markieren und verhindert, dass die
+Funktion an Bedeutung verliert.
+
+Innerhalb beider Gruppen wird primär nach Datum und sekundär nach Priorität sortiert:
+
+\begin{lstlisting}[caption={Sortierung der Aufgabenliste}]
+priority_order = {'Hoch': 0, 'Mittel': 1, 'Niedrig': 2}
+
+starred = [todo for todo in todos if todo.starred]
+normal  = [todo for todo in todos if not todo.starred]
+
+starred.sort(key=lambda todo: (
+    todo.date,
+    priority_order.get(self._get_effective_priority(todo), 3)
+))
+\end{lstlisting}
+
+\subsection{Archiv}
+
+Erledigte Aufgaben werden nicht gelöscht, sondern archiviert. Dabei wird
+\texttt{archived\_at} auf den aktuellen Zeitstempel gesetzt und das Todo von
+\texttt{todos.json} nach \texttt{todos\_\-archive.json} verschoben. Eine
+Wiederherstellung ist jederzeit möglich: \texttt{restore\_todo} löscht
+\texttt{archived\_at}, setzt \texttt{completed = False} und verschiebt das
+Objekt zurück in die aktive Liste. Soll ein Eintrag dauerhaft entfernt werden,
+steht \texttt{delete\_archived\_todo} zur Verfügung. Diese Operation ist nicht
+umkehrbar und hinterlässt keinen Eintrag in der Archivdatei.
+
+\subsection{Wiederkehrende Aufgaben}
+
+Aufgaben mit \texttt{repeat = 'daily'} oder \texttt{repeat = 'weekly'} werden beim
+Abschließen nicht nur archiviert, sondern gleichzeitig als neue Aufgabe mit dem
+nächsten Fälligkeitsdatum angelegt. So bleibt die Wiederholung im Rhythmus, ohne
+dass der Nutzer manuell eingreifen muss.
+
+\begin{lstlisting}[caption={Beim Abhaken einer Wiederholungsaufgabe wird der Nachfolger angelegt}]
+def toggle_todo(self, todo_id):
+    todos = self.storage.load_todos()
+    for todo in todos:
+        if todo.id == todo_id:
+            todo.completed = not todo.completed
+            if todo.completed and todo.repeat in ('daily', 'weekly'):
+                next_date = self._get_next_repeat_date(todo.date, todo.repeat)
+                self.storage.add_todo(
+                    todo.title, todo.priority, next_date,
+                    repeat=todo.repeat, auto_priority=todo.auto_priority
+                )
+            break
+    self.storage.save_todos(todos)
+\end{lstlisting}
+
+Ein weiterer Sonderfall tritt auf, wenn die App längere Zeit nicht geöffnet wurde.
+Mehrfach überfällige Termine würden sonst dauerhaft in der Vergangenheit verbleiben.
+Die Methode \texttt{\_normalize\_recurring\_todos} zieht solche Aufgaben beim Start schrittweise
+auf das nächste gültige Datum vor:
+
+\begin{lstlisting}[caption={Normalisierung überfälliger Wiederholungsaufgaben beim App-Start}]
+def _normalize_recurring_todos(self, todos):
+    today = datetime.now().date()
+    for todo in todos:
+        if todo.repeat in ('daily', 'weekly') and not todo.completed:
+            due = datetime.strptime(todo.date, "%Y-%m-%d").date()
+            step = timedelta(days=7) if todo.repeat == 'weekly' \
+                   else timedelta(days=1)
+            while due < today:
+                due += step
+            todo.date = due.strftime("%Y-%m-%d")
+\end{lstlisting}

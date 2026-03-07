@@ -1,0 +1,126 @@
+\section{Das Pomodoro-Modul}
+
+\subsection{Die Pomodoro-Technik}
+
+Die Pomodoro-Technik\footcite{cirillo2018} strukturiert Arbeit in
+Blöcke mit fest definierten Pausen. Ein klassischer Zyklus besteht aus vier
+Fokusphasen zu je 25~Minuten, jeweils getrennt durch kurze 5-Minuten-Pausen.
+Nach dem vierten Pomodoro folgt eine lange Pause von 15~Minuten. Alle Zeitwerte
+sind in FocusForge über die Einstellungen konfigurierbar.
+
+\subsection{Der Timer als Zustandsautomat}
+
+Abbildung~\ref{fig:pomodoro_fsm} zeigt die vier Zustände und ihre Übergänge.
+Intern werden sie durch drei boolesche Variablen kodiert: \texttt{timer\_running}
+unterscheidet zwischen \emph{Bereit} und allen aktiven Zuständen, \texttt{is\_break}
+trennt Fokus- von Pausenphasen, und \texttt{is\_long\_break} differenziert innerhalb
+der Pausen zwischen kurzer und langer Pause.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  ->,
+  >=Stealth,
+  box/.style={draw, rounded corners=5pt, fill=#1,
+              minimum width=2.6cm, minimum height=0.9cm,
+              font=\small, align=center},
+  lbl/.style={font=\footnotesize}
+]
+
+\node[box=gray!18]   (bereit) at (0,   0)   {Bereit};
+\node[box=blue!18]   (fokus)  at (5,   0)   {Fokus};
+\node[box=orange!25] (kurz)   at (9.5, 1.8) {Kurze\\Pause};
+\node[box=green!22]  (lang)   at (9.5,-1.8) {Lange\\Pause};
+
+% Bereit <-> Fokus
+\draw (bereit) -- node[above, lbl]{Start} (fokus);
+\draw (fokus)  to[bend right=25] node[below, lbl]{Stop} (bereit);
+
+% Fokus <-> Kurze Pause
+\draw (fokus) to[bend left=12]
+  node[above, lbl, sloped]{Zyklus $< 4$, Ablauf} (kurz);
+\draw (kurz)  to[bend left=12]
+  node[below, lbl, sloped]{Ablauf} (fokus);
+
+% Fokus <-> Lange Pause
+\draw (fokus) to[bend right=12]
+  node[below, lbl, sloped]{Zyklus $= 4$, Ablauf} (lang);
+\draw (lang)  to[bend right=12]
+  node[above, lbl, sloped]{Ablauf, Reset} (fokus);
+
+\end{tikzpicture}
+\caption{Zustandsautomat des Pomodoro-Timers}
+\label{fig:pomodoro_fsm}
+\end{figure}
+
+\subsection{Die Tick-Methode}
+
+Der Timer wird durch wiederholte Aufrufe von \texttt{self.after(1000, self.tick)}
+realisiert. Das Tkinter-eigene Scheduling stellt sicher, dass alle UI-Zugriffe
+im Hauptthread stattfinden. Nebenläufigkeitsprobleme durch separate Threads werden
+so von vornherein vermieden.
+
+\begin{lstlisting}[caption={Die Tick-Methode als Herzstück des Timers}]
+def tick(self):
+    if self.timer_running:
+        if self.time_remaining > 0:
+            self.time_remaining -= 1
+            time_str = self.format_time(self.time_remaining)
+            self.timer_label.configure(text=time_str)
+            # Schwebenden Timer im Hauptfenster aktualisieren
+            if self.on_timer_update:
+                self.on_timer_update('tick', time_str, ...)
+            self.timer_job = self.after(1000, self.tick)
+        else:
+            self.timer_complete()
+\end{lstlisting}
+
+\newpage
+\subsection{Zustandsübergänge in \texttt{timer\_complete}}
+
+Wenn \texttt{tick()} auf \texttt{time\_remaining == 0} trifft, delegiert es an
+\texttt{timer\_complete}, das den eigentlichen Zustandsübergang durchführt.
+Die Methode unterscheidet, ob gerade eine Fokus- oder eine Pausenphase abgelaufen
+ist, und setzt die drei booleschen Zustandsvariablen entsprechend um:
+
+\begin{lstlisting}[caption={Zustandsübergang am Ende einer Phase}]
+def timer_complete(self):
+    self.timer_running = False
+
+    if not self.is_break:           # Fokusphase abgelaufen
+        self.storage.add_pomodoro_stat()
+        self.cycle_position += 1
+
+        if self.cycle_position >= 4:    # Zyklus komplett -> lange Pause
+            self.time_remaining  = self.long_minutes * 60
+            self.is_long_break   = True
+            self.cycle_position  = 0    # Reset fuer naechsten Zyklus
+        else:                           # Zwischenschritt -> kurze Pause
+            self.time_remaining  = self.short_minutes * 60
+            self.is_long_break   = False
+        self.is_break = True
+
+    else:                           # Pause abgelaufen -> zurueck zur Fokusphase
+        self.time_remaining = self.focus_minutes * 60
+        self.is_break       = False
+        self.is_long_break  = False
+
+    if self.auto_start:
+        self.timer_running = True
+        self.tick()
+\end{lstlisting}
+
+Ist \texttt{auto\_start} aktiv, startet die nächste Phase unmittelbar ohne
+Nutzerinteraktion, die Methode \texttt{tick()} wird direkt neu angestoßen.
+
+\subsection{Statistik und Streak}
+
+Jede abgeschlossene Fokusphase wird als Datensatz in \texttt{pomodoro\_stats.json}
+gespeichert. Die \texttt{Storage}-Klasse stellt Methoden zur Aggregation bereit:
+\texttt{get\_pomodoros\_for\_period\-(days)} liefert ein Datum-zu-Anzahl-Dictionary
+für den Statistik-Chart; \texttt{get\_pomodoro\_\-streak()} berechnet die aktuelle
+Tages-Streak durch Rückwärtsiteration über die zuletzt aktiven Tage.
+
+Die Visualisierung nutzt horizontale Balken, deren Länge proportional zur täglichen
+Pomodoro-Anzahl ist. Als Referenz dient der höchste Wert im dargestellten Zeitraum,
+damit relative Unterschiede auch bei insgesamt niedrigen Zahlen erkennbar bleiben.

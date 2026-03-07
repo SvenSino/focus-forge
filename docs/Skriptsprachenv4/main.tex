@@ -1,0 +1,71 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, automata}
+\usepackage[backend=biber, style=authoryear]{biblatex}
+\addbibresource{literatur.bib}
+
+\geometry{margin=2.5cm}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!80!black},
+  stringstyle=\color{green!60!black},
+  commentstyle=\color{gray}\itshape,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!5},
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  showstringspaces=false,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt
+}
+
+\title{%
+  \textbf{FocusForge}\\[0.4em]
+  \large Technische Dokumentation\\[0.2em]
+  \normalsize Eine Desktop-Lernplattform mit Aufgabenverwaltung,\\
+  Pomodoro-Timer und Spaced-Repetition-Karteikarten
+}
+\author{}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\input{kapitel1_einleitung}
+\input{kapitel2_architektur}
+\input{kapitel3_datenmodell}
+\input{kapitel4_todo}
+\input{kapitel5_pomodoro}
+\input{kapitel6_flashcards}
+\input{kapitel7_ausblick}
+
+\newpage
+\printbibliography[title={Literaturverzeichnis}]
+
+\end{document}

@@ -152,8 +152,7 @@ def _save_json(self, filepath: str, data: Any):
 
 Für jede Entität stellt \texttt{Storage} eine einheitliche Schnittstelle bereit:
 
-\begin{center}
-\begin{tabular}{lll}
+\begin{tabularx}{\textwidth}{lXX}
 \toprule
 Entität & Lesemethoden & Schreibmethoden \\
 \midrule
@@ -163,8 +162,7 @@ Flashcards     & \texttt{load\_flashcards}       & \texttt{add\_flashcard}, \tex
 Statistik      & \texttt{get\_pomodoros\_for\_period}, \texttt{get\_pomodoro\_streak} & \texttt{add\_pomodoro\_stat} \\
 Settings       & \texttt{load\_settings}         & \texttt{save\_settings} \\
 \bottomrule
-\end{tabular}
-\end{center}
+\end{tabularx}
 
 \subsubsection*{Settings-Merge und Sanity-Check}
 
