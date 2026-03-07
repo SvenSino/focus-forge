@@ -421,6 +421,7 @@ class PomodoroTab(ctk.CTkFrame):
             bar_frame.pack_propagate(False)
 
             if count > 0 and max_count > 0:
+                # Balkenbreite relativ zum Tagesmaximum – damit auch niedrige Werte sichtbar bleiben
                 width_ratio = count / max_count
                 bar = ctk.CTkFrame(
                     bar_frame,
@@ -508,7 +509,7 @@ class PomodoroTab(ctk.CTkFrame):
 
     def get_display_cycle_position(self):
         """Gibt die Anzeige-Position (1-4) zurück"""
-        # Während der Fokusphase 1-4 anzeigen, in der Pause den letzten Stand behalten
+        # In der Fokusphase +1 vorausschauen (zeigt laufenden Zyklus), in der Pause einfrieren
         base = self.cycle_position + (0 if self.is_break else 1)
         return max(1, min(4, base))
 
@@ -598,14 +599,13 @@ class PomodoroTab(ctk.CTkFrame):
             self.progress_circles[self.cycle_position].configure(text_color=COLORS['success'])
             self.cycle_position += 1
 
-            # Bestimme Pausentyp
+            # Nach 4 Fokusphasen lange Pause, sonst kurze Pause
             if self.cycle_position >= 4:
-                # Zyklus komplett - lange Pause
                 self.save_pomodoro_settings()
                 self.time_remaining = self.long_minutes * 60
                 self.status_label.configure(text="Lange Pause", text_color=COLORS['success'])
                 self.is_long_break = True
-                self.cycle_position = 0  # Reset für nächsten Zyklus
+                self.cycle_position = 0  # Zyklus-Reset für die nächste Runde
             else:
                 self.save_pomodoro_settings()
                 self.time_remaining = self.short_minutes * 60

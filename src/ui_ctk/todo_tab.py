@@ -551,6 +551,7 @@ class TodoTab(ctk.CTkFrame):
         for todo in todos:
             if todo.id == todo_id:
                 todo.completed = not todo.completed
+                # Wiederkehrende Aufgabe: beim Abschließen direkt den nächsten Termin anlegen
                 if todo.completed and todo.repeat in ('daily', 'weekly'):
                     next_date = self._get_next_repeat_date(todo.date, todo.repeat)
                     self.storage.add_todo(
@@ -604,6 +605,7 @@ class TodoTab(ctk.CTkFrame):
                     continue
                 step = timedelta(days=7) if todo.repeat == 'weekly' else timedelta(days=1)
                 todo_changed = False
+                # Mehrfach überfällige Termine schrittweise vorziehen (z.B. nach App-Pause)
                 while due < today:
                     due += step
                     changed = True
@@ -623,7 +625,7 @@ class TodoTab(ctk.CTkFrame):
             if todo.id == todo_id:
                 if todo.starred:
                     todo.starred = False
-                elif starred_count < 3:
+                elif starred_count < 3:  # Stern nur setzen wenn Limit nicht erreicht
                     todo.starred = True
                 break
         self.storage.save_todos(todos)

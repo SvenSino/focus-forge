@@ -92,6 +92,7 @@ class FlashcardTab(ctk.CTkFrame):
             ("Heute gelernt", reviewed_today, COLORS['success'])
         ]
 
+        # 2-spaltiges Grid; idx // 2 → Zeile, idx % 2 → Spalte
         stats_grid = ctk.CTkFrame(stats_frame, fg_color="transparent")
         stats_grid.pack(fill='x')
         stats_grid.grid_columnconfigure(0, weight=1)
@@ -111,11 +112,11 @@ class FlashcardTab(ctk.CTkFrame):
                 card,
                 text=str(value),
                 font=("Helvetica", 22, "bold"),
-                text_color=color
+                text_color=color  # Farbe kommt aus stats_data und spiegelt den Zustand wider
             )
             value_label.pack(anchor='w', padx=12, pady=(0, 10))
 
-        # Buttons
+        # Aktionsbuttons: Lernen zeigt die Anzahl fälliger Karten direkt im Label
         button_frame = ctk.CTkFrame(self.content_frame, fg_color=COLORS['bg'])
         button_frame.pack(pady=10)
 

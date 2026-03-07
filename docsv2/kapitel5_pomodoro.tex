@@ -75,6 +75,43 @@ def tick(self):
             self.timer_complete()
 \end{lstlisting}
 
+\subsection{Zustandsübergänge in \texttt{timer\_complete}}
+
+Wenn \texttt{tick()} auf \texttt{time\_remaining == 0} trifft, delegiert es an
+\texttt{timer\_complete}, das den eigentlichen Zustandsübergang durchführt.
+Die Methode unterscheidet, ob gerade eine Fokus- oder eine Pausenphase abgelaufen
+ist, und setzt die drei booleschen Zustandsvariablen entsprechend um:
+
+\begin{lstlisting}[caption={Zustandsübergang am Ende einer Phase}]
+def timer_complete(self):
+    self.timer_running = False
+
+    if not self.is_break:           # Fokusphase abgelaufen
+        self.storage.add_pomodoro_stat()
+        self.cycle_position += 1
+
+        if self.cycle_position >= 4:    # Zyklus komplett -> lange Pause
+            self.time_remaining  = self.long_minutes * 60
+            self.is_long_break   = True
+            self.cycle_position  = 0    # Reset fuer naechsten Zyklus
+        else:                           # Zwischenschritt -> kurze Pause
+            self.time_remaining  = self.short_minutes * 60
+            self.is_long_break   = False
+        self.is_break = True
+
+    else:                           # Pause abgelaufen -> zurueck zur Fokusphase
+        self.time_remaining = self.focus_minutes * 60
+        self.is_break       = False
+        self.is_long_break  = False
+
+    if self.auto_start:
+        self.timer_running = True
+        self.tick()
+\end{lstlisting}
+
+Ist \texttt{auto\_start} aktiv, startet die nächste Phase unmittelbar ohne
+Nutzerinteraktion – \texttt{tick()} wird direkt neu angestoßen.
+
 \subsection{Statistik und Streak}
 
 Jede abgeschlossene Fokusphase wird als Datensatz in \texttt{pomodoro\_stats.json}

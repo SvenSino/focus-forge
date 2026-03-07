@@ -41,3 +41,31 @@ Spaced-Repetition-Prinzip. Karten erscheinen genau dann zur Wiederholung, wenn s
 vergessen zu werden drohen. Vier Bewertungsstufen – \emph{Again}, \emph{Hard},
 \emph{Good} und \emph{Easy} – steuern, wann eine Karte das nächste Mal angezeigt wird,
 und ermöglichen so ein individuell angepasstes Lerntempo.
+
+\subsection{Installation und Ausführung}
+
+FocusForge benötigt \textbf{Python~3.10+} sowie die Bibliothek \texttt{customtkinter} –
+die einzige externe Abhängigkeit. Alle weiteren verwendeten Module (\texttt{json},
+\texttt{os}, \texttt{datetime}, \texttt{dataclasses}) sind Teil der Python-Standardbibliothek.
+
+\begin{enumerate}
+  \item \textbf{Virtuelle Umgebung erstellen und aktivieren}
+\begin{lstlisting}[language=bash, numbers=none]
+python3 -m venv .venv
+source .venv/bin/activate    # macOS / Linux
+.venv\Scripts\activate       # Windows
+\end{lstlisting}
+
+  \item \textbf{Abhängigkeiten installieren}
+\begin{lstlisting}[language=bash, numbers=none]
+pip install -r requirements.txt
+\end{lstlisting}
+
+  \item \textbf{Anwendung starten}
+\begin{lstlisting}[language=bash, numbers=none]
+python app.py
+\end{lstlisting}
+\end{enumerate}
+
+Beim ersten Start legt \texttt{Storage} automatisch das Verzeichnis \texttt{data/}
+mit allen benötigten JSON-Dateien an – es ist keine weitere Konfiguration erforderlich.
